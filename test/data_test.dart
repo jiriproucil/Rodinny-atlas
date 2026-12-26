@@ -10,6 +10,8 @@ import 'package:family_atlas/store.dart';
 import 'package:family_atlas/tree.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'backup_fixtures.dart';
+
 void main() {
   late Directory dir;
   late Vault v;

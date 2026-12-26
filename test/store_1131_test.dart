@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'backup_fixtures.dart';
+
 void main() {
   late Directory root;
   late Vault vault;

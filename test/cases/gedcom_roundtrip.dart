@@ -8,6 +8,8 @@ import 'package:family_atlas/model.dart';
 import 'package:family_atlas/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../backup_fixtures.dart';
+
 Uint8List _ged(String body) =>
     utf8.encode('0 HEAD\n1 GEDC\n2 VERS 7.0\n$body\n0 TRLR\n');
 

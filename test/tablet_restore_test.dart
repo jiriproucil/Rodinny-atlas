@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:family_atlas/main.dart';
 import 'package:family_atlas/model.dart';
@@ -9,9 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _BackupPicker extends FilePicker {
-  _BackupPicker(this.bytes);
+  _BackupPicker(this.file);
 
-  final Uint8List bytes;
+  final File file;
 
   @override
   Future<FilePickerResult?> pickFiles({
@@ -28,9 +27,13 @@ class _BackupPicker extends FilePicker {
     bool lockParentWindow = false,
     bool readSequential = false,
   }) async {
-    expect(withData, isTrue);
+    expect(withData, isFalse);
     return FilePickerResult([
-      PlatformFile(name: 'Rodina.atlas', size: bytes.length, bytes: bytes),
+      PlatformFile(
+        name: 'Rodina.atlas',
+        size: file.lengthSync(),
+        path: file.path,
+      ),
     ]);
   }
 }
@@ -47,7 +50,8 @@ void main() {
       });
       final id = vault.create(Transfer(demonstration(false), 'test'));
       final original = vault.open(id);
-      FilePicker.platform = _BackupPicker(vault.backup());
+      final backup = vault.backupFileSync();
+      FilePicker.platform = _BackupPicker(backup);
       t.view.devicePixelRatio = 2;
       t.view.physicalSize = size * t.view.devicePixelRatio;
       await t.pumpWidget(AtlasApp(vault));
@@ -63,7 +67,17 @@ void main() {
       final menu = find.byTooltip('Nabídka');
       if (menu.evaluate().isNotEmpty) await tap(menu);
       await tap(find.text('Projekty'));
-      await tap(find.text('Obnovit ze zálohy'));
+      await t.tap(find.text('Obnovit ze zálohy'));
+      for (var i = 0; i < 100; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+        if (find.text('Náhled přenosu').evaluate().isNotEmpty) break;
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      await t.pumpAndSettle();
+      expect(backup.existsSync(), isTrue);
+      vault.discardBackup(backup);
       expect(find.text('Náhled přenosu'), findsOneWidget);
       expect(vault.projects(), hasLength(1));
       await tap(find.text('Vytvořit nový projekt'));

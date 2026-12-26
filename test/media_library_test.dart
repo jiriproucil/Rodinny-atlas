@@ -10,6 +10,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'backup_fixtures.dart';
+
 class _Picker extends FilePicker {
   String name = 'Matrika.pdf';
   List<int> content = [1, 2, 3];

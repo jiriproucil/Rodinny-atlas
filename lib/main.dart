@@ -221,6 +221,7 @@ class _HomeState extends State<Home> {
   final sheetMessenger = GlobalKey<ScaffoldMessengerState>();
   final externalUpdates = ValueNotifier<int>(0);
   final backingUp = ValueNotifier<bool>(false);
+  final restoring = ValueNotifier<bool>(false);
   Timer? refreshTimer;
   String? refreshError;
   int tab = 0;
@@ -362,6 +363,7 @@ class _HomeState extends State<Home> {
     refreshTimer?.cancel();
     externalUpdates.dispose();
     backingUp.dispose();
+    restoring.dispose();
     super.dispose();
   }
 

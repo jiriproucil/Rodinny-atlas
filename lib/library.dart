@@ -814,8 +814,6 @@ extension _Library on _HomeState {
       type: _isMobile ? FileType.any : FileType.custom,
       allowedExtensions: _isMobile
           ? null
-          : mode == 'backup'
-          ? ['atlas', 'zip']
           : mode == 'native'
           ? ['json']
           : ['ged', 'gdz', 'gedzip', 'zip'],
@@ -829,9 +827,7 @@ extension _Library on _HomeState {
             !isGedZipName(item.name)) {
       throw FormatException(t('Nesprávný typ souboru', 'Unexpected file type'));
     }
-    var result = mode == 'backup'
-        ? vault.inspectBackup(bytes)
-        : readExchange(bytes, item.name);
+    var result = readExchange(bytes, item.name);
     if (mode == 'ged' &&
         item.name.toLowerCase().endsWith('.ged') &&
         result.warnings.keys.any((key) => key.startsWith('FILE · ')) &&
@@ -898,6 +894,64 @@ extension _Library on _HomeState {
         );
       }
     }
+    await confirmImport(result, () => vault.create(result));
+  }
+
+  Future<void> restoreBackup() async {
+    if (restoring.value) return;
+    restoring.value = true;
+    PreparedRestore? prepared;
+    File? input;
+    try {
+      try {
+        final selected = await FilePicker.platform.pickFiles(
+          withData: false,
+          type: _isMobile ? FileType.any : FileType.custom,
+          allowedExtensions: _isMobile ? null : ['atlas', 'zip'],
+        );
+        if (selected == null) return;
+        final name = selected.files.single.path;
+        if (name == null) {
+          throw FormatException(t('Soubor nelze otevřít', 'Cannot open file'));
+        }
+        input = File(name);
+        if (!mounted) return;
+        prepared = await vault.prepareRestore(input);
+      } finally {
+        if (mounted) restoring.value = false;
+        if (_isMobile && input != null) await _discardPickerCopy(input);
+      }
+      if (mounted) await confirmImport(prepared.preview, prepared.commit);
+    } finally {
+      prepared?.dispose();
+    }
+  }
+
+  // file_picker imports a copy into the app's cache on mobile. Never remove
+  // a desktop selection, the user's original, or other picker sessions.
+  Future<void> _discardPickerCopy(File input) async {
+    try {
+      final parent = await input.parent.resolveSymbolicLinks();
+      if (Platform.isAndroid) {
+        final cache = await (await getTemporaryDirectory())
+            .resolveSymbolicLinks();
+        if (path.dirname(parent) != path.join(cache, 'file_picker') ||
+            int.tryParse(path.basename(parent)) == null) {
+          return;
+        }
+      } else if (Platform.isIOS) {
+        if (parent != await Directory.systemTemp.resolveSymbolicLinks()) return;
+      } else {
+        return;
+      }
+      await input.delete();
+      if (Platform.isAndroid) await input.parent.delete();
+    } on FileSystemException {
+      // The OS or the picker may already have cleared its cache.
+    }
+  }
+
+  Future<void> confirmImport(Transfer result, String Function() create) async {
     final report = [
       result.format,
       result.atlas.title,
@@ -915,7 +969,8 @@ extension _Library on _HomeState {
         )) {
       return;
     }
-    switchProject(vault.create(result));
+    if (!mounted) return;
+    switchProject(create());
     if (!mounted) return;
     await showDialog(
       context: context,
@@ -971,35 +1026,64 @@ extension _Library on _HomeState {
     final backup = mode == 'backup', zipped = mode == 'gdz';
     if (backup && backingUp.value) return;
     final revision = data.revision, project = vault.current;
+    final title = safeName(data.title);
+    void checkProject() {
+      if (project != vault.current) throw StaleProjectEdit();
+      vault.checkRevision(revision);
+    }
+
     if (backup) backingUp.value = true;
     try {
-      final bytes = backup
-          ? await vault.backupInBackground(revision)
-          : vault.readAtRevision(
-              revision,
-              () => writeGed(
-                data,
-                v7: mode != '551',
-                bundle: zipped,
-                bytes: vault.bytes,
-              ),
+      if (backup) {
+        final file = await vault.backupInBackground(revision);
+        try {
+          if (!mounted) return;
+          checkProject();
+          if (_isMobile) {
+            const channel = MethodChannel('cz.rodinnyatlas/backup');
+            final saved = await channel.invokeMethod<bool>('saveBackup', {
+              'path': file.path,
+              'name': path.basename(file.path),
+            });
+            if (saved != true) return;
+          } else {
+            const extensions = ['atlas'];
+            final selected = await FilePicker.platform.saveFile(
+              fileName: '$title.atlas',
+              type: FileType.custom,
+              allowedExtensions: extensions,
             );
-      if (!mounted) return;
-      final ext = backup
-          ? 'atlas'
-          : zipped
-          ? 'gdz'
-          : 'ged';
-      final dest = await saveBytes(
-        '${safeName(data.title)}.$ext',
-        bytes,
-        allowedExtensions: [ext],
-        beforeWrite: () {
-          if (project != vault.current) throw StaleProjectEdit();
-          vault.checkRevision(revision);
-        },
-      );
-      if (mounted && dest != null) message(t('Soubor uložen', 'File saved'));
+            if (selected == null || !mounted) return;
+            final dest = desktopExportPath(selected, extensions);
+            await vault.writeBackup(
+              File(dest),
+              file,
+              beforeWrite: checkProject,
+            );
+          }
+        } finally {
+          vault.discardBackup(file);
+        }
+      } else {
+        final bytes = vault.readAtRevision(
+          revision,
+          () => writeGed(
+            data,
+            v7: mode != '551',
+            bundle: zipped,
+            bytes: vault.bytes,
+          ),
+        );
+        final ext = zipped ? 'gdz' : 'ged';
+        final dest = await saveBytes(
+          '$title.$ext',
+          bytes,
+          allowedExtensions: [ext],
+          beforeWrite: checkProject,
+        );
+        if (dest == null) return;
+      }
+      if (mounted) message(t('Soubor uložen', 'File saved'));
     } on StaleProjectEdit {
       if (mounted) showStaleExport();
     } finally {
@@ -1099,15 +1183,25 @@ extension _Library on _HomeState {
           () => exportFile('backup'),
           busy: busy,
           subtitle: t(
-            'Rodokmen a přílohy v souboru .atlas. Limit rozbalené databáze je 1 GiB.',
-            'Tree and attachments in one .atlas file. The uncompressed database limit is 1 GiB.',
+            'Rodokmen a přílohy v souboru .atlas. Limit rozbalené databáze je 10 GiB.',
+            'Tree and attachments in one .atlas file. The uncompressed database limit is 10 GiB.',
           ),
         ),
       ),
-    command(
-      Icons.unarchive_outlined,
-      t('Obnovit ze zálohy', 'Restore from backup'),
-      () => importFile('backup'),
+    ValueListenableBuilder<bool>(
+      valueListenable: restoring,
+      builder: (_, busy, _) => command(
+        Icons.unarchive_outlined,
+        busy
+            ? t('Ověřuji zálohu…', 'Checking backup…')
+            : t('Obnovit ze zálohy', 'Restore from backup'),
+        restoreBackup,
+        busy: busy,
+        subtitle: t(
+          'Po kontrole a potvrzení se vytvoří nový projekt.',
+          'Review the backup and confirm to create a new project.',
+        ),
+      ),
     ),
     section(t('Import z jiného programu', 'Import from another application')),
     command(

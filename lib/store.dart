@@ -8,8 +8,12 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'backup_media.dart';
+import 'backup_zip.dart';
 import 'model.dart';
 import 'project_roots.dart';
+
+part 'backup.dart';
 
 class Transfer {
   Transfer(this.atlas, this.format);
@@ -58,7 +62,7 @@ typedef ProjectListing = ({
 });
 
 class Vault {
-  Vault(this.root, {this.maxBackupDatabaseBytes = 1024 * 1024 * 1024})
+  Vault(this.root, {this.maxBackupDatabaseBytes = backupDatabaseLimit})
     : _canRemember = true {
     root.createSync(recursive: true);
     _openSettings(path.join(root.path, 'settings.db'));
@@ -66,7 +70,7 @@ class Vault {
   Vault.existing(
     this.root, {
     bool readSettings = true,
-    this.maxBackupDatabaseBytes = 1024 * 1024 * 1024,
+    this.maxBackupDatabaseBytes = backupDatabaseLimit,
   }) : _canRemember = false {
     if (!root.existsSync()) {
       throw FileSystemException('Project folder not found', root.path);
@@ -463,9 +467,9 @@ class Vault {
     );
   }
 
-  Future<Uint8List> backupInBackground(int revision) {
-    // Keep the live SQLite handles on the UI isolate. The worker only needs
-    // the original project path and revision, even if the user switches tabs.
+  Future<File> backupInBackground(int revision) {
+    // Capture only plain paths and the revision. Live SQLite connections stay
+    // on the main isolate, even if the user switches projects during export.
     final id = current;
     if (id == null) throw StaleProjectEdit();
     final directory = root.path, limit = maxBackupDatabaseBytes;
@@ -475,52 +479,48 @@ class Vault {
         readSettings: false,
         maxBackupDatabaseBytes: limit,
       );
-      final db = sqlite3.open(reader._file(id).path, mode: OpenMode.readOnly);
       try {
-        return reader._backup(db, expectedRevision: revision);
+        reader.open(id, readOnly: true, remember: false);
+        return reader.backupFileSync(expectedRevision: revision);
       } finally {
-        db.close();
+        reader.close();
       }
     }, debugName: 'Atlas backup');
-  }
-
-  Uint8List backup() => _backup(active!);
-
-  Uint8List _backup(Database db, {int? expectedRevision}) {
-    final file = File(path.join(root.path, '${newId()}.snapshot'));
-    try {
-      db.execute('VACUUM INTO ?', [file.path]);
-      _checkBackupSize(file.lengthSync());
-      // Check the immutable snapshot before offering to overwrite a good copy.
-      _inspectSnapshot(
-        file,
-        keepBlobs: false,
-        expectedRevision: expectedRevision,
-      );
-      final body = file.readAsBytesSync();
-      final archive = Archive()
-        ..addFile(ArchiveFile.bytes('project.sqlite', body))
-        ..addFile(
-          ArchiveFile.string(
-            'manifest.json',
-            jsonEncode({
-              'format': 'family-atlas',
-              'version': 1,
-              'sha256': sha256.convert(body).toString(),
-            }),
-          ),
-        );
-      return ZipEncoder().encodeBytes(archive);
-    } finally {
-      if (file.existsSync()) file.deleteSync();
-    }
   }
 
   Future<void> writeExport(
     File destination,
     Uint8List bytes, {
     void Function()? beforeWrite,
-  }) async {
+  }) => _writeExport(
+    destination,
+    (target) => target.writeAsBytes(bytes, flush: true),
+    beforeWrite,
+  );
+
+  Future<void> writeBackup(
+    File destination,
+    File source, {
+    void Function()? beforeWrite,
+  }) => _writeExport(destination, (target) async {
+    final length = await source.length();
+    await source.copy(target.path);
+    if (await target.length() != length) {
+      throw const FileSystemException('Incomplete backup');
+    }
+    final handle = await target.open(mode: FileMode.append);
+    try {
+      await handle.flush();
+    } finally {
+      await handle.close();
+    }
+  }, beforeWrite);
+
+  Future<void> _writeExport(
+    File destination,
+    Future<void> Function(File) write,
+    void Function()? beforeWrite,
+  ) async {
     final basename = path.basename(destination.path).toLowerCase();
     // Windows treats trailing periods and spaces as part of the same name.
     final name = Platform.isWindows
@@ -551,14 +551,14 @@ class Vault {
     beforeWrite?.call();
     // The macOS sandbox grants access to the selected file only.
     if (Platform.isMacOS) {
-      await destination.writeAsBytes(bytes, flush: true);
+      await write(destination);
       return;
     }
     // Finish writing on the same volume before replacing any existing copy.
     final stage = File(path.join(destination.parent.path, '.${newId()}.tmp'));
     await stage.create(exclusive: true);
     try {
-      await stage.writeAsBytes(bytes, flush: true);
+      await write(stage);
       if (beforeWrite == null) {
         stage.renameSync(destination.path);
       } else {
@@ -570,114 +570,6 @@ class Vault {
       }
     } finally {
       if (stage.existsSync()) stage.deleteSync();
-    }
-  }
-
-  void _checkBackupSize(int size) {
-    if (size > maxBackupDatabaseBytes) {
-      throw FormatException(
-        'Databáze přesahuje limit zálohy / Backup database exceeds the size limit ($maxBackupDatabaseBytes B).',
-      );
-    }
-  }
-
-  Transfer inspectBackup(List<int> input) {
-    final Uint8List b;
-    try {
-      b = _backupContents(input);
-    } on ArchiveException {
-      throw const FormatException('Poškozený archiv / Damaged backup archive');
-    }
-    final file = File(path.join(root.path, '${newId()}.inspect'));
-    try {
-      file.writeAsBytesSync(b);
-      return _inspectSnapshot(file, keepBlobs: true);
-    } finally {
-      if (file.existsSync()) file.deleteSync();
-    }
-  }
-
-  Uint8List _backupContents(List<int> input) {
-    final decoder = ZipDecoder();
-    final z = decoder.decodeBytes(input, verify: true);
-    final entry = z.findFile('project.sqlite'),
-        manifest = z.findFile('manifest.json');
-    // The archive index collapses duplicate file names. Check the original
-    // directory too, so different readers cannot select different snapshots.
-    if (decoder.directory.fileHeaders.length != 2 ||
-        z.length != 2 ||
-        entry == null ||
-        manifest == null ||
-        !entry.isFile ||
-        entry.isSymbolicLink ||
-        !manifest.isFile ||
-        manifest.isSymbolicLink ||
-        manifest.size > 8192) {
-      throw const FormatException('Invalid backup');
-    }
-    _checkBackupSize(entry.size);
-    final m = jsonDecode(utf8.decode(manifest.content));
-    if (m is! Json ||
-        m['format'] != 'family-atlas' ||
-        m['version'] is! int ||
-        m['version'] != 1 ||
-        m['sha256'] is! String) {
-      throw const FormatException('Backup version');
-    }
-    final b = entry.content;
-    if (sha256.convert(b).toString() != m['sha256']) {
-      throw const FormatException('Backup checksum');
-    }
-    return b;
-  }
-
-  Transfer _inspectSnapshot(
-    File file, {
-    required bool keepBlobs,
-    int? expectedRevision,
-  }) {
-    final db = sqlite3.open(file.path, mode: OpenMode.readOnly);
-    try {
-      db.execute('PRAGMA trusted_schema=OFF');
-      if (db.select('PRAGMA quick_check').singleOrNull?.values.first != 'ok') {
-        throw const FormatException('SQLite integrity');
-      }
-      final names = db
-          .select("SELECT name FROM sqlite_schema WHERE type='table'")
-          .map((r) => r['name'])
-          .toSet();
-      if (!names.containsAll(['project', 'media'])) {
-        throw const FormatException('Backup tables');
-      }
-      final project = db.select('SELECT * FROM project').singleOrNull;
-      if (project == null) throw const FormatException('Invalid project count');
-      if (expectedRevision != null && project['revision'] != expectedRevision) {
-        throw StaleProjectEdit();
-      }
-      // Apply the same checks and legacy migrations as a normal project open.
-      // A restore always starts a new project with revision zero.
-      final result = Transfer(
-        _readProject(project)..revision = 0,
-        'Rodinný atlas 1',
-      );
-      final seen = <String>{};
-      for (final attachment in result.atlas.allFiles) {
-        final hash = attachment['hash'];
-        if (hash is String && !seen.add(hash)) continue;
-        final blob = db.select('SELECT data FROM media WHERE hash=?', [
-          hash,
-        ]).singleOrNull?['data'];
-        if (blob is! Uint8List || sha256.convert(blob).toString() != hash) {
-          final name = safeName(attachment['name']?.toString() ?? '');
-          throw FormatException(
-            'Chybějící nebo poškozená příloha / Missing or damaged attachment · $name',
-          );
-        }
-        if (keepBlobs) result.blobs[hash] = blob;
-      }
-      return result;
-    } finally {
-      db.close();
     }
   }
 

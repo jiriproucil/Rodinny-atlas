@@ -1070,13 +1070,19 @@ extension _People on _HomeState {
   }) async {
     // On mobile the picker itself writes the supplied bytes.
     beforeWrite?.call();
-    var dest = await FilePicker.platform.saveFile(
+    final selected = await FilePicker.platform.saveFile(
       fileName: fileName,
       bytes: _isMobile ? bytes : null,
       type: allowedExtensions == null ? FileType.any : FileType.custom,
       allowedExtensions: allowedExtensions,
     );
-    if (dest == null || _isMobile) return dest;
+    if (selected == null || _isMobile) return selected;
+    final dest = desktopExportPath(selected, allowedExtensions);
+    await vault.writeExport(File(dest), bytes, beforeWrite: beforeWrite);
+    return dest;
+  }
+
+  String desktopExportPath(String dest, List<String>? allowedExtensions) {
     if (allowedExtensions != null && allowedExtensions.length == 1) {
       final ext = allowedExtensions.single;
       if (!dest.toLowerCase().endsWith('.$ext') &&
@@ -1085,7 +1091,6 @@ extension _People on _HomeState {
         dest = '$dest.$ext';
       }
     }
-    await vault.writeExport(File(dest), bytes, beforeWrite: beforeWrite);
     return dest;
   }
 

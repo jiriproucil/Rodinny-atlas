@@ -9,14 +9,16 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'backup_fixtures.dart';
+
 class _PausedBackupVault extends Vault {
   _PausedBackupVault(super.root);
 
-  final pending = Completer<Uint8List>();
+  final pending = Completer<File>();
   int attempts = 0;
 
   @override
-  Future<Uint8List> backupInBackground(int revision) {
+  Future<File> backupInBackground(int revision) {
     attempts++;
     return pending.future;
   }
@@ -38,6 +40,7 @@ class _BackupPicker extends FilePicker {
     Uint8List? bytes,
     bool lockParentWindow = false,
   }) async {
+    expect(bytes, isNull);
     onPick?.call();
     return destination.path;
   }
@@ -108,7 +111,7 @@ void main() {
       await tester.tap(find.text('Other'));
       await tester.pump();
       expect(vault.current, other);
-      paused.pending.complete(Uint8List(1));
+      paused.pending.complete(vault.backupFileSync());
       await tester.pumpAndSettle();
       expect(picked, isFalse);
       expect(find.textContaining('Spusťte export znovu'), findsOneWidget);
@@ -128,7 +131,9 @@ void main() {
       vault.save(data..title = 'Revised');
       final result = vault.backupInBackground(data.revision);
       vault.open(project);
-      final restored = vault.inspectBackup(await result);
+      final staged = await result;
+      final restored = vault.inspectBackup(staged.readAsBytesSync());
+      vault.discardBackup(staged);
       expect(restored.atlas.title, 'Revised');
       expect(restored.blobs.values.single, [1, 2, 3]);
       expect(vault.current, project);

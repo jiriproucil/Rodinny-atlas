@@ -7,6 +7,7 @@ import 'package:family_atlas/model.dart';
 import 'package:family_atlas/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'backup_fixtures.dart';
 import 'cases/family_records.dart' as records;
 
 void main() {

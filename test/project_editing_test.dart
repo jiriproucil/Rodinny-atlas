@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'backup_fixtures.dart';
+
 Uint8List ged(String body) =>
     utf8.encode('0 HEAD\n1 GEDC\n2 VERS 7.0\n$body\n0 TRLR\n');
 
