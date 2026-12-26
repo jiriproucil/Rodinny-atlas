@@ -1,0 +1,145 @@
+# Family Atlas / Rodinný atlas
+
+[English](#guide-en) · [Česky](#guide-cs) · [JPml.blog](https://jpml.blog/rodinny-atlas/)
+
+<a name="guide-en"></a>
+
+## English
+
+Start with a family photograph. Name the people you recognize and connect them in a family tree. When you find an entry in a parish register, add a citation and use the research log to keep track of questions you still need to answer.
+
+Family Atlas stores projects on your device. You can edit, browse and export a tree offline. To switch from Czech to English, open **Nastavení → Jazyk** and choose **English**.
+
+![The complete tree of the fictional Novotný family in Family Atlas](assets/en/tree.png)
+
+*The sample project shows all 17 people. Choose **By surname** to follow just the Novotný family name.*
+
+### Build and run the app
+
+1. On GitHub, choose **Code → Download ZIP** and extract the archive. Open a terminal in the folder containing `pubspec.yaml`.
+2. Install [Flutter](https://docs.flutter.dev/get-started/install) and the tools for your platform listed below. The first build needs an internet connection to download dependencies.
+3. Run `flutter doctor` and resolve any issues it reports for your chosen platform. Run `flutter pub get`, then use the command in the last column.
+
+| Platform | What you need | Build and run |
+| --- | --- | --- |
+| Windows | Visual Studio with the **Desktop development with C++** workload | `flutter run -d windows` |
+| macOS | A Mac with Xcode and its command line tools | `flutter run -d macos` |
+| Android | Android Studio with the Android SDK, JDK 17 and a running emulator or a phone with USB debugging enabled | Run `flutter devices`, then replace `ID` in `flutter run -d ID` with the device identifier. |
+
+If Flutter reports `Building with plugins requires symlink support` on Windows, enable Developer Mode in Windows Settings and repeat the command.
+
+If Family Atlas is already on your phone, try your first build in an emulator. Save a full project backup outside the device before changing an existing installation.
+
+### Create your first tree and save a PDF
+
+1. On first launch, explore the fictional Novotný family. To start your own tree, open **Projects** and select **+** next to **Local projects**. Name the project and select **Save**.
+2. In **Family tree**, select **Add person**. Enter a given name or surname. If you only know the year of birth, enter the year. Save the record.
+3. Open the person's profile in **People** and choose **Add parent**, **Add partner** or **Add child**. If both people are already in the project, choose **Link a family**.
+4. Return to **Family tree** and select **Whole tree**. To print a copy, select **Save whole tree as PDF** and choose where to save the file.
+
+![The family tree focused on Anežka Králová, her parents, partners and descendants](assets/en/branch.png)
+
+*Choose **Person branch** to focus on one person and their relatives. For Anežka Králová, 11 of the 17 people remain in view. To see how two people are connected, open a profile, select **Relationship path** and choose the other person.*
+
+Already have a tree in another app? Choose **Projects → Import GEDCOM or GEDZIP**, select the file and review the import summary before confirming.
+
+### Link one photo to several people
+
+Open the first person's profile and choose **Photos and documents → Upload file**. On the next person's profile, select **Choose from Sources** and find the same photo. On a phone, you can also select **Take a photo** directly from a profile.
+
+<p align="center">
+  <img src="assets/en/profile.png" alt="František Novotný’s profile listing his parents, partner and children" width="36%">
+  <img src="assets/en/photo.png" alt="The sample family illustration in the attachment viewer" width="36%">
+</p>
+
+*In the compact layout, open the illustration from František Novotný’s profile and zoom in to see him with Anežka and Karel. The family is fictional.*
+
+### Trace a fact back to its source
+
+- Open **Sources → Catalogue → Add source** and enter the name of the parish register. Open the saved source, choose **Add citation** and record the page number and entry.
+- If you are unsure how to read a name, choose **Research log → New entry** and set the status to **To verify**. Attachments stay with the entry. You can also find them in **All files**.
+
+**Optional record translation** requires an internet connection and your own Google Gemini API key. Under **Settings → Optional assistant**, select **Set or replace API key**, then **Translate selected record**. Review and confirm the selected text before sending it to Google. Compare the suggested translation with the original and save it to the research log for review.
+
+### Back up, transfer or exchange data
+
+| Goal | What to choose in Projects |
+| --- | --- |
+| Move a complete project, including the research log and attachments | Select **Back up current project**. Copy the `.atlas` file to the other device and choose **Restore from backup**. This creates a separate copy. Changes do not sync automatically between devices. |
+| Continue in another genealogy app | Choose **Export family tree → GEDCOM**. Pick 7 or 5.5.1 to match the receiving app. |
+| Include files from Sources | Choose **Export family tree → GEDZIP 7 with attachments**. Only an `.atlas` backup includes the research log and its attachments. |
+
+---
+
+<a name="guide-cs"></a>
+
+## Česky
+
+Začněte jednou rodinnou fotografií. Ke každému, koho na ní poznáte, přidejte jméno a propojte příbuzné v rodokmenu. Když později najdete zápis v matrice, můžete k němu připojit citaci a do badatelského deníku si poznamenat, co zbývá ověřit.
+
+Rodinný atlas ukládá projekty do zařízení. Rodokmen můžete upravovat, procházet i exportovat bez internetu. Rozhraní přepnete v **Nastavení → Jazyk**.
+
+![Rodinný atlas s celým rodokmenem fiktivní rodiny Novotných](assets/cs/tree.png)
+
+*V ukázkovém projektu uvidíte všech 17 osob. Pomocí volby **Podle příjmení** můžete sledovat třeba jen Novotné.*
+
+### Sestavení a první spuštění
+
+1. Na GitHubu vyberte **Code → Download ZIP** a archiv rozbalte. Otevřete terminál ve složce se souborem `pubspec.yaml`.
+2. Nainstalujte [Flutter](https://docs.flutter.dev/get-started/install) a připravte nástroje pro svůj systém podle tabulky. Při prvním sestavení potřebujete připojení ke stažení závislostí.
+3. Spusťte `flutter doctor` a vyřešte případné potíže u vybrané platformy. Potom spusťte `flutter pub get` a příkaz z posledního sloupce.
+
+| Platforma | Co připravit | Sestavení a spuštění |
+| --- | --- | --- |
+| Windows | Visual Studio se sadou nástrojů pro vývoj desktopových aplikací v C++ | `flutter run -d windows` |
+| macOS | Mac s Xcodem a nástroji příkazového řádku | `flutter run -d macos` |
+| Android | Android Studio s Android SDK, JDK 17 a spuštěný emulátor nebo telefon s povoleným laděním USB | Spusťte `flutter devices`, poté v příkazu `flutter run -d ID` nahraďte `ID` identifikátorem zařízení. |
+
+Pokud Flutter ve Windows ohlásí `Building with plugins requires symlink support`, zapněte v nastavení Windows režim pro vývojáře a spusťte příkaz znovu.
+
+Pokud už v telefonu Atlas používáte, vyzkoušejte první sestavení raději v emulátoru. Před změnou instalace si uložte úplnou zálohu projektu mimo zařízení.
+
+### První rodokmen a PDF
+
+1. Po prvním spuštění si můžete prohlédnout fiktivní rodinu Novotných. Pro vlastní rodokmen otevřete **Projekty** a u nadpisu **Místní projekty** stiskněte **+**. Zadejte název a zvolte **Uložit**.
+2. V části **Rodokmen** zvolte **Přidat osobu**. Vyplňte jméno nebo příjmení. Pokud z data narození znáte jen rok, zadejte rok. Záznam uložte.
+3. V části **Osoby** otevřete kartu uložené osoby a zvolte **Přidat rodiče**, **Přidat partnera** nebo **Přidat dítě**. Pokud už jsou oba lidé v projektu, spojte je přes **Propojit rodinu**.
+4. Vraťte se do **Rodokmenu** a zvolte **Celý rodokmen**. Pro tisk použijte tlačítko **Uložit celý rodokmen jako PDF** a vyberte umístění souboru.
+
+![Rodokmen zaměřený na Anežku Královou, její rodiče, partnery a potomky](assets/cs/branch.png)
+
+*Volba **Větev osoby** zúží strom na příbuzné vybrané osoby. U Anežky Králové zůstane v záběru 11 ze 17 lidí. Na kartě osoby zvolte **Příbuzenská cesta** a vyberte druhého člověka. Atlas ukáže, jak jsou propojeni.*
+
+Máte už rodokmen v jiném programu? V části **Projekty → Importovat GEDCOM nebo GEDZIP** vyberte soubor a před potvrzením zkontrolujte přehled načtených údajů.
+
+### Jedna fotografie u více lidí
+
+Na kartě první osoby přejděte k části **Fotografie a dokumenty → Nahrát soubor**. U další osoby použijte **Vybrat z Pramenů** a vyhledejte stejný snímek. Na telefonu můžete také použít **Vyfotit** a pořídit snímek přímo z karty osoby.
+
+<p align="center">
+  <img src="assets/cs/profile.png" alt="Karta Františka Novotného s rodiči, partnerkou a dětmi" width="36%">
+  <img src="assets/cs/photo.png" alt="Ukázková rodinná ilustrace otevřená v prohlížeči příloh" width="36%">
+</p>
+
+*Na úzké obrazovce můžete z karty Františka Novotného otevřít a přiblížit ilustraci, na které je s Anežkou a Karlem. Celá rodina je smyšlená.*
+
+### Jak dohledat původ údaje
+
+- V **Pramenech** otevřete **Katalog → Přidat pramen** a zapište název matriky. U uloženého pramene zvolte **Přidat citaci** a doplňte například číslo stránky a konkrétní zápis.
+- Pokud si nejste jistí přečteným jménem, otevřete **Badatelský deník → Nový zápis** a zvolte stav **K ověření**. Přílohy deníku zůstávají u daného zápisu. Najdete je i v části **Všechny soubory**.
+
+**Volitelný překlad zápisu** vyžaduje internet a vlastní API klíč Google Gemini. V části **Nastavení → Volitelná asistence** zvolte **Vložit nebo změnit API klíč** a potom **Přeložit vybraný zápis**. Před odesláním do Googlu zkontrolujte vybraný text a potvrďte ho. Návrh můžete porovnat s originálem a uložit do deníku k ověření.
+
+### Záloha, přenos a výměna dat
+
+| Co chcete udělat | Co zvolit v části Projekty |
+| --- | --- |
+| Přenést celý projekt včetně deníku a příloh | **Zálohovat aktuální projekt**. Přeneste soubor `.atlas` a na druhém zařízení zvolte **Obnovit ze zálohy**. Vznikne samostatná kopie. Změny mezi zařízeními se automaticky nesynchronizují. |
+| Pokračovat v jiném genealogickém programu | **Exportovat rodokmen → GEDCOM**. Vyberte formát 7 nebo 5.5.1 podle cílové aplikace. |
+| Přibalit soubory z Pramenů | **Exportovat rodokmen → GEDZIP 7 s přílohami**. Badatelský deník a jeho přílohy přenese pouze záloha `.atlas`. |
+
+[↑ English](#guide-en) · [↑ Česky](#guide-cs)
+
+---
+
+jiriproucil <j.proucil@gmail.com>
