@@ -662,12 +662,16 @@ extension _Library on _HomeState {
     );
   }
 
-  Widget journalCard(Json entry, Future<void> Function(Json) edit) {
-    final files = records(entry['files']);
+  String journalLabel(Json entry) {
     final title = (entry['title'] as String?)?.trim();
-    final label = title == null || title.isEmpty
+    return title == null || title.isEmpty
         ? t('Zápis bez názvu', 'Untitled entry')
         : title;
+  }
+
+  Widget journalCard(Json entry, Future<void> Function(Json) edit) {
+    final files = records(entry['files']);
+    final label = journalLabel(entry);
     final state = entry['status'] as String? ?? 'pending';
     final subject = entry['subject'] as String? ?? '';
     final summary = [
@@ -711,16 +715,7 @@ extension _Library on _HomeState {
               leading: const Icon(Icons.attachment),
               title: Text(file['name']),
               onTap: () => guard(() => openFileRecord(file, files)),
-              trailing: IconButton(
-                tooltip: t('Uložit kopii', 'Save a copy'),
-                icon: const Icon(Icons.download_outlined),
-                onPressed: () => guard(() async {
-                  await saveBytes(
-                    safeName(file['name']),
-                    vault.bytes(file['hash']),
-                  );
-                }),
-              ),
+              trailing: saveCopyButton(file),
             ),
           Row(
             children: [

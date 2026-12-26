@@ -75,6 +75,47 @@ void main() {
     return id;
   }
 
+  testWidgets('A person profile shows the original plain text inline', (
+    tester,
+  ) async {
+    const text = 'Křest dítěte\n**Příjmení matky** je nečitelné.';
+    final notes = transfer.attach('Poznámky.txt', utf8.encode(text));
+    transfer.atlas.people['a'] = Person('a', 'Anna', 'Bílá')..media.add(notes);
+    await open(tester);
+    tester.widget<TreeView>(find.byType(TreeView)).onPerson('a');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Poznámky.txt'));
+    expect(
+      _inViewer(find.textContaining(text, findRichText: true)),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('All files previews a single filtered TXT from the journal', (
+    tester,
+  ) async {
+    const text = 'Pátrání po místě narození pokračuje.';
+    transfer.attach('Jiný soubor.txt', utf8.encode('Jiný obsah'));
+    final draft = Transfer(Atlas(''), 'draft')
+      ..attach('Přepis.TXT', utf8.encode(text));
+    transfer.blobs.addAll(draft.blobs);
+    transfer.atlas.journal.add({
+      'id': 'log',
+      'title': 'Matrika',
+      'files': draft.atlas.media,
+    });
+    await open(tester);
+    await _tap(tester, find.text('Všechny soubory'));
+    await tester.enterText(find.byType(TextField), 'prepis');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Přepis.TXT'));
+    expect(
+      _inViewer(find.textContaining(text, findRichText: true)),
+      findsWidgets,
+    );
+    expect(_inViewer(find.byTooltip('Další příloha')), findsNothing);
+  });
+
   testWidgets(
     'Tree viewer removes only the displayed attachment at the chosen scope',
     (tester) async {

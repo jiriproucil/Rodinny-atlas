@@ -1139,10 +1139,7 @@ extension _People on _HomeState {
     Map<String, Uint8List> pending = const {},
   }) async {
     final name = selected['name'] as String;
-    if (files.length == 1 &&
-        !hasImagePreview(name) &&
-        !hasPdfPreview(name) &&
-        !hasMarkdownPreview(name)) {
+    if (files.length == 1 && !hasAttachmentPreview(name)) {
       await openDocumentRecord(selected, pending[selected['hash']]);
       return;
     }

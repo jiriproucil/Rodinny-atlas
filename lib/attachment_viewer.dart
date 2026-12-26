@@ -7,6 +7,7 @@ import 'package:pdfrx/pdfrx.dart'
     show PdfViewer, PdfViewerController, PdfViewerParams;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'attachment_text.dart';
 import 'forms.dart' show Tr;
 import 'model.dart' show Json;
 
@@ -14,16 +15,21 @@ final _imageName = RegExp(
   r'\.(jpg|jpeg|png|gif|webp|bmp)$',
   caseSensitive: false,
 );
-final _documentName = RegExp(r'\.(pdf|txt)$', caseSensitive: false);
 
 bool hasImagePreview(String name) => _imageName.hasMatch(name);
 bool hasPdfPreview(String name) => name.toLowerCase().endsWith('.pdf');
+bool hasPlainTextPreview(String name) => name.toLowerCase().endsWith('.txt');
 bool hasMarkdownPreview(String name) {
   final lower = name.toLowerCase();
   return lower.endsWith('.md') || lower.endsWith('.markdown');
 }
 
-bool opensInDocumentReader(String name) => _documentName.hasMatch(name);
+bool hasTextPreview(String name) =>
+    hasPlainTextPreview(name) || hasMarkdownPreview(name);
+bool hasAttachmentPreview(String name) =>
+    hasImagePreview(name) || hasPdfPreview(name) || hasTextPreview(name);
+bool opensInDocumentReader(String name) =>
+    hasPdfPreview(name) || hasPlainTextPreview(name);
 
 class AttachmentViewer extends StatefulWidget {
   const AttachmentViewer({
@@ -55,7 +61,7 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
   late int _index;
   bool _deleting = false;
   Uint8List? _bytes;
-  String? _markdownText;
+  String? _text;
   double _textZoom = 1;
   PdfViewerController? _pdf;
   bool _pdfReady = false;
@@ -73,14 +79,18 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
     _index = index;
     _transform.value = Matrix4.identity();
     _bytes = null;
-    _markdownText = null;
+    _text = null;
     _textZoom = 1;
     _pdf = hasPdfPreview(name) ? PdfViewerController() : null;
     _pdfReady = false;
-    if (hasImagePreview(name) || _pdf != null || hasMarkdownPreview(name)) {
+    if (hasAttachmentPreview(name)) {
       try {
         _bytes = widget.readBytes(file);
-        if (hasMarkdownPreview(name)) _markdownText = utf8.decode(_bytes!);
+        if (hasPlainTextPreview(name)) {
+          _text = decodePlainText(_bytes!);
+        } else if (hasMarkdownPreview(name)) {
+          _text = utf8.decode(_bytes!);
+        }
       } on Exception {
         // Keep the remaining files browsable even if this attachment is damaged.
       }
@@ -181,22 +191,31 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
     );
   }
 
-  Widget _markdownPreview() {
-    final t = widget.t, source = _markdownText;
+  Widget _textPreview() {
+    final t = widget.t, source = _text;
+    final plain = hasPlainTextPreview(name);
     if (source == null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              t(
-                'Text se nepodařilo přečíst v kódování UTF-8.',
-                'Unable to read this text as UTF-8.',
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                plain
+                    ? t(
+                        'Text se nepodařilo přečíst.',
+                        'Unable to decode this text.',
+                      )
+                    : t(
+                        'Text se nepodařilo přečíst v kódování UTF-8.',
+                        'Unable to read this text as UTF-8.',
+                      ),
               ),
-            ),
-            const SizedBox(height: 8),
-            _documentAction(),
-          ],
+              const SizedBox(height: 8),
+              _documentAction(),
+            ],
+          ),
         ),
       );
     }
@@ -213,18 +232,29 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
         constraints: const BoxConstraints(maxWidth: 840),
         child: SelectionArea(
           key: ObjectKey(file),
-          child: Markdown(
-            data: source,
-            padding: const EdgeInsets.all(18),
-            styleSheet: MarkdownStyleSheet.fromTheme(documentTheme)
-                .copyWith(tableColumnWidth: const IntrinsicColumnWidth()),
-            onTapLink: _followLink,
-            imageBuilder: (_, title, alt) => Text(
-              (alt?.isNotEmpty ?? false)
-                  ? alt!
-                  : title ?? t('Obrázek', 'Image'),
-            ),
-          ),
+          child: plain
+              ? SingleChildScrollView(
+                  padding: const EdgeInsets.all(18),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      source,
+                      style: documentTheme.textTheme.bodyLarge,
+                    ),
+                  ),
+                )
+              : Markdown(
+                  data: source,
+                  padding: const EdgeInsets.all(18),
+                  styleSheet: MarkdownStyleSheet.fromTheme(documentTheme)
+                      .copyWith(tableColumnWidth: const IntrinsicColumnWidth()),
+                  onTapLink: _followLink,
+                  imageBuilder: (_, title, alt) => Text(
+                    (alt?.isNotEmpty ?? false)
+                        ? alt!
+                        : title ?? t('Obrázek', 'Image'),
+                  ),
+                ),
         ),
       ),
     );
@@ -234,7 +264,7 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
     final t = widget.t;
     final bytes = _bytes;
     final pdf = _pdf;
-    if (hasMarkdownPreview(name) && bytes != null) return _markdownPreview();
+    if (hasTextPreview(name) && bytes != null) return _textPreview();
     if (pdf != null && bytes != null) {
       return PdfViewer.data(
         bytes,
@@ -283,7 +313,7 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
         ),
       );
     }
-    if (hasImagePreview(name) || pdf != null || hasMarkdownPreview(name)) {
+    if (hasAttachmentPreview(name)) {
       return Center(
         child: Text(t('Soubor nelze načíst', 'Unable to read file')),
       );
@@ -343,13 +373,14 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
                         ),
                       ),
                     ),
-                    if (pdf != null && _pdfReady)
+                    if ((pdf != null && _pdfReady) ||
+                        (hasPlainTextPreview(name) && _text != null))
                       IconButton(
                         tooltip: t('Otevřít v aplikaci', 'Open in app'),
                         onPressed: () => widget.openDocument(file),
                         icon: const Icon(Icons.open_in_new),
                       ),
-                    if (_markdownText != null)
+                    if (hasMarkdownPreview(name) && _text != null)
                       IconButton(
                         tooltip: t('Uložit kopii', 'Save a copy'),
                         onPressed: () => widget.openDocument(file),
@@ -439,7 +470,7 @@ class _AttachmentViewerState extends State<AttachmentViewer> {
                             );
                           },
                         ),
-                      if (_markdownText?.isNotEmpty ?? false)
+                      if (_text?.trim().isNotEmpty ?? false)
                         _zoomControls(
                           _textZoom,
                           _textZoom > .75

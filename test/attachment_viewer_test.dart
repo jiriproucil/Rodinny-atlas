@@ -43,7 +43,8 @@ void main() {
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
       );
       final image = project.attach('matrika.png', png);
-      final document = project.attach('přepis.txt', [1, 2]);
+      const transcript = 'Křest v Říčanech\nSvědci z Prahy';
+      final document = project.attach('přepis.txt', utf8.encode(transcript));
       project.attach('jiná osoba.png', [4, 5]);
       project.atlas.people['a']!.media.addAll([image, document]);
       vault.create(project);
@@ -69,8 +70,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(selected);
       await tester.pumpAndSettle();
+      Finder insideViewer(Finder finder) =>
+          find.descendant(of: find.byType(AttachmentViewer), matching: finder);
       expect(find.text('2 / 2'), findsOneWidget);
-      expect(find.text('Otevřít v aplikaci'), findsOneWidget);
+      expect(find.text(transcript), findsOneWidget);
+      expect(find.byTooltip('Otevřít v aplikaci'), findsOneWidget);
+      await tester.tap(insideViewer(find.byTooltip('Přiblížit')));
+      await tester.pumpAndSettle();
+      expect(find.text('125 %'), findsOneWidget);
       expect(
         tester
             .widget<IconButton>(
@@ -84,8 +91,6 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(find.text('1 / 2'), findsOneWidget);
-      Finder insideViewer(Finder finder) =>
-          find.descendant(of: find.byType(AttachmentViewer), matching: finder);
       final preview = insideViewer(find.byType(InteractiveViewer));
       final transform = tester
           .widget<InteractiveViewer>(preview)
@@ -101,7 +106,8 @@ void main() {
       await tester.tap(find.byTooltip('Další příloha'));
       await tester.pumpAndSettle();
       expect(find.text('2 / 2'), findsOneWidget);
-      expect(insideViewer(find.byTooltip('Přiblížit')), findsNothing);
+      expect(insideViewer(find.text(transcript)), findsOneWidget);
+      expect(insideViewer(find.text('100 %')), findsOneWidget);
       await tester.tap(find.byTooltip('Předchozí příloha'));
       await tester.pumpAndSettle();
       expect(find.text('100 %'), findsOneWidget);

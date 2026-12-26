@@ -449,6 +449,24 @@ class Vault {
     }
   }
 
+  // SQLite can report BLOB lengths without loading the attachments into Dart.
+  Map<String, int> mediaSizes() {
+    final db = active;
+    if (db == null) return const {};
+    try {
+      return {
+        for (final row in db.select(
+          'SELECT hash, length(data) AS size FROM media',
+        ))
+          if (row['hash'] is String && row['size'] is int)
+            row['hash'] as String: row['size'] as int,
+      };
+    } on SqliteException {
+      // The list remains usable even if size metadata is temporarily unavailable.
+      return const {};
+    }
+  }
+
   Uint8List bytes(String hash) {
     final db = active;
     if (db == null) throw StaleProjectEdit();

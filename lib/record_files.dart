@@ -154,8 +154,8 @@ extension _RecordFileFields on _HomeState {
             Text(
               draft.journal
                   ? t(
-                      'Soubory zůstanou jen u tohoto zápisu. V Pramenech ani u osob se nezobrazí.',
-                      'Files stay with this entry only. They do not appear in Sources or on profiles.',
+                      'Přílohy patří jen k tomuto zápisu. Najdete je i v přehledu Všechny soubory. V Pramenech ani u osob se nezobrazí.',
+                      'Attachments belong to this entry only. You can also view them in All files. They stay out of Sources and profiles.',
                     )
                   : t(
                       'U každého souboru můžete vybrat jednu nebo více osob.',

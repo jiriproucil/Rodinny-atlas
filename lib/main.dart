@@ -30,6 +30,7 @@ import 'tree.dart';
 import 'tree_pdf.dart';
 part 'people.dart';
 part 'media.dart';
+part 'all_files.dart';
 part 'record_files.dart';
 part 'library.dart';
 part 'family_link.dart';
@@ -215,6 +216,9 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  static const _filesTab = 4;
+  static const _projectsTab = 5;
+  final fileSearchFocus = FocusNode();
   late Atlas data;
   var treeKey = GlobalKey<TreeViewState>();
   final scaffoldKey = GlobalKey<ScaffoldState>();
@@ -237,7 +241,7 @@ class _HomeState extends State<Home> {
   // leaves little room for the page heading, tabs and filter chips.
   bool get compactSearch =>
       tab >= 1 &&
-      tab <= 3 &&
+      tab < _projectsTab &&
       MediaQuery.viewInsetsOf(context).bottom > 0 &&
       shortDialog(context);
   String t(String cs, String en) => widget.en ? en : cs;
@@ -246,6 +250,7 @@ class _HomeState extends State<Home> {
     t('Osoby', 'People'),
     t('Prameny', 'Sources'),
     t('Badatelský deník', 'Research log'),
+    t('Všechny soubory', 'All files'),
     t('Projekty', 'Projects'),
     t('Nastavení', 'Settings'),
   ];
@@ -254,6 +259,7 @@ class _HomeState extends State<Home> {
     Icons.people_alt_outlined,
     Icons.menu_book_outlined,
     Icons.edit_note_rounded,
+    Icons.folder_open_outlined,
     Icons.folder_copy_outlined,
     Icons.settings_outlined,
   ];
@@ -331,11 +337,11 @@ class _HomeState extends State<Home> {
       openingError =
           '${failure ?? t("Žádný čitelný projekt.", "No readable project.")}';
       data = Atlas('');
-      tab = 4;
+      tab = _projectsTab;
     } catch (e) {
       openingError = '$e';
       data = Atlas('');
-      tab = 4;
+      tab = _projectsTab;
     }
   }
 
@@ -361,6 +367,7 @@ class _HomeState extends State<Home> {
   @override
   void dispose() {
     refreshTimer?.cancel();
+    fileSearchFocus.dispose();
     externalUpdates.dispose();
     backingUp.dispose();
     restoring.dispose();
@@ -455,6 +462,10 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> search() async {
+    if (tab == _filesTab && vault.current != null) {
+      fileSearchFocus.requestFocus();
+      return;
+    }
     if (vault.current == null || data.people.isEmpty) return;
     final entries = {for (final p in data.people.values) p.id: p.pickerLabel};
     final id = await choose(
@@ -788,7 +799,7 @@ class _HomeState extends State<Home> {
   Widget build(BuildContext context) {
     warnAboutSettings();
     final wide = MediaQuery.sizeOf(context).width >= 830;
-    final body = vault.current == null && tab < 4
+    final body = vault.current == null && tab < _projectsTab
         ? Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -806,7 +817,7 @@ class _HomeState extends State<Home> {
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: () => view(4),
+                    onPressed: () => view(_projectsTab),
                     icon: const Icon(Icons.folder_copy_outlined),
                     label: Text(t('Projekty', 'Projects')),
                   ),
@@ -849,7 +860,8 @@ class _HomeState extends State<Home> {
             1 => peopleList(),
             2 => sourcesPage(),
             3 => journalPage(),
-            4 => projectsPage(),
+            _filesTab => allFilesPage(),
+            _projectsTab => projectsPage(),
             _ => settingsPage(),
           };
     return CallbackShortcuts(
@@ -891,7 +903,7 @@ class _HomeState extends State<Home> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     InkWell(
-                                      onTap: () => view(4),
+                                      onTap: () => view(_projectsTab),
                                       child: Text(
                                         data.title,
                                         maxLines: 1,
