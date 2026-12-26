@@ -1,0 +1,145 @@
+# Application files
+/*
+!/.github/
+!/.gitignore
+!/.metadata
+!/analysis_options.yaml
+!/android/
+!/assets/
+!/bin/
+!/ios/
+!/lib/
+!/macos/
+!/NOTICE
+!/pubspec.lock
+!/pubspec.yaml
+!/test/
+!/tool/
+!/windows/
+
+# Packaging tools
+/tool/*
+!/tool/Build-Android.ps1
+!/tool/Build-Apple.command
+!/tool/Stage-WindowsBuild.ps1
+!/tool/package_windows.py
+!/tool/check_release_paths.py
+
+**/[Ss]oukrom*/
+
+# Miscellaneous
+*.class
+*.log
+*.pyc
+__pycache__/
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Widget Preview related
+.widget_preview/
+
+# Local builds and deliverables
+/release/
+*.apk
+*.aab
+*.msi
+*.exe
+*.dll
+*.pdb
+*.dmg
+*.ipa
+
+# Local Windows shortcuts can contain the computer name and absolute paths.
+*.lnk
+
+# Local genealogy projects, SQLite companion files, backups and exports
+.atlas-write.lock
+*.atlas*
+*.db
+*.db-*
+*.sqlite*
+*.bak
+*.backup
+*.ged*
+*.gdz
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.json
+!/ios/Runner/Assets.xcassets/*/Contents.json
+!/macos/Runner/Assets.xcassets/*/Contents.json
+*.jsonl
+*.csv
+*.tsv
+*.xlsx
+*.docx
+*.pdf
+
+# Exclude photos and scans. Only ship the sample and reviewed app graphics.
+*.jpg
+*.jpeg
+*.heic
+*.webp
+*.tif
+*.tiff
+*.png
+!/assets/novotni-1908.png
+!/android/app/src/main/res/mipmap-*/ic_launcher.png
+!/ios/Runner/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+!/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage*.png
+!/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_*.png
+
+# Local signing credentials and environment files
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.dpapi
+*.pem
+*.key
+*.p8
+*.mobileprovision
+*.env
+key.properties
+local.properties
+.env
+.env.*
+!.env.example

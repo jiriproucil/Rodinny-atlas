@@ -1,0 +1,42 @@
+name: family_atlas
+description: Offline bilingual genealogy atlas.
+publish_to: none
+version: 1.13.7+40
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  archive: ^4.0.0
+  crypto: ^3.0.6
+  file_picker: ^10.3.10
+  flutter_secure_storage: ^10.0.0
+  http: ^1.6.0
+  image_picker: ^1.2.1
+  open_filex: ^4.7.0
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  pdf: ^3.13.1
+  pdfrx: ^3.0.0
+  sqlite3: ^3.5.2
+  uuid: ^4.5.1
+  flutter_markdown_plus: ^1.1.0
+  url_launcher: ^6.3.3
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+    - assets/pdfium-licenses.txt
+    - assets/novotni-1908.png
+  fonts:
+    - family: AtlasSerif
+      fonts:
+        - asset: assets/fonts/PTSerif-Regular.ttf
+        - asset: assets/fonts/PTSerif-Bold.ttf
+          weight: 700
