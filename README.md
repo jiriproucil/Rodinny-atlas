@@ -14,6 +14,16 @@ Family Atlas stores projects on your device. You can edit, browse and export a t
 
 *The sample project shows all 17 people. Choose **By surname** to follow just the Novotný family name.*
 
+### Download and run
+
+- [Windows x64](https://github.com/jiriproucil/Rodinny-atlas/releases/latest/download/Family-Atlas-Windows-x64.zip) · Extract the entire ZIP and run `family_atlas.exe`.
+- [macOS](https://github.com/jiriproucil/Rodinny-atlas/releases/latest/download/Family-Atlas-macOS.zip) · Extract the ZIP and move **Family Atlas.app** to Applications. This build is signed ad hoc and has not been notarized by Apple.
+- [Android](https://github.com/jiriproucil/Rodinny-atlas/releases/latest/download/Family-Atlas-Android.apk) · Download the APK to your device and open it to install the app.
+
+Save a full project backup before updating.
+
+You may download, install and use the released program free of charge for personal and professional purposes, including commercial work. This permission excludes modification and redistribution. All other rights are reserved. Third-party components retain their own licenses.
+
 ### Build and run the app
 
 1. On GitHub, choose **Code → Download ZIP** and extract the archive. Open a terminal in the folder containing `pubspec.yaml`.
@@ -82,6 +92,16 @@ Rodinný atlas ukládá projekty do zařízení. Rodokmen můžete upravovat, pr
 ![Rodinný atlas s celým rodokmenem fiktivní rodiny Novotných](assets/cs/tree.png)
 
 *V ukázkovém projektu uvidíte všech 17 osob. Pomocí volby **Podle příjmení** můžete sledovat třeba jen Novotné.*
+
+### Stažení a spuštění
+
+- [Windows x64](https://github.com/jiriproucil/Rodinny-atlas/releases/latest/download/Family-Atlas-Windows-x64.zip) · Rozbalte celý ZIP a spusťte `family_atlas.exe`.
+- [macOS](https://github.com/jiriproucil/Rodinny-atlas/releases/latest/download/Family-Atlas-macOS.zip) · Rozbalte ZIP a přetáhněte **Family Atlas.app** do složky Aplikace. Balíček má podpis ad hoc a neprošel notarizací u Applu.
+- [Android](https://github.com/jiriproucil/Rodinny-atlas/releases/latest/download/Family-Atlas-Android.apk) · Stáhněte APK do zařízení a otevřete ho pro instalaci.
+
+Před aktualizací vytvořte úplnou zálohu projektu.
+
+Vydaný program si můžete zdarma stáhnout, nainstalovat a používat pro osobní i pracovní účely včetně komerční práce. Povolení nezahrnuje úpravy ani další šíření programu. Ostatní práva zůstávají vyhrazena. Pro součásti třetích stran platí jejich vlastní licence.
 
 ### Sestavení a první spuštění
 
