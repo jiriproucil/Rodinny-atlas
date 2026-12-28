@@ -795,10 +795,20 @@ class _HomeState extends State<Home> {
     );
   }
 
+  bool get androidPhone =>
+      Theme.of(context).platform == TargetPlatform.android &&
+      MediaQuery.sizeOf(context).shortestSide < 600;
+
   @override
   Widget build(BuildContext context) {
     warnAboutSettings();
-    final wide = MediaQuery.sizeOf(context).width >= 830;
+    final size = MediaQuery.sizeOf(context);
+    final wide = !androidPhone && size.width >= 830;
+    final phoneTree =
+        androidPhone &&
+        tab == 0 &&
+        vault.current != null &&
+        data.people.isNotEmpty;
     final body = vault.current == null && tab < _projectsTab
         ? Center(
             child: SingleChildScrollView(
@@ -832,6 +842,17 @@ class _HomeState extends State<Home> {
                 key: treeKey,
                 data: data,
                 en: widget.en,
+                phoneActions: phoneTree
+                    ? (
+                        menu: () => scaffoldKey.currentState?.openDrawer(),
+                        projects: () => view(_projectsTab),
+                        search: search,
+                        relationship: () => guard(relatePath),
+                        pdf: exportingTreePdf
+                            ? null
+                            : () => guard(exportTreePdf),
+                      )
+                    : null,
                 onPerson: (id) => guard(() => profile(id)),
                 onActions: (id) => guard(() async {
                   final action = await choose(
@@ -875,6 +896,12 @@ class _HomeState extends State<Home> {
           key: scaffoldKey,
           resizeToAvoidBottomInset: tab != 0,
           drawer: wide ? null : Drawer(width: 225, child: sidebar(true)),
+          // A drawer uses local history, not a new route. Tell Android that
+          // Back can dismiss it before a predictive back gesture starts.
+          onDrawerChanged: androidPhone
+              ? (open) =>
+                    NavigationNotification(canHandlePop: open).dispatch(context)
+              : null,
           body: SafeArea(
             child: Row(
               children: [
@@ -882,7 +909,7 @@ class _HomeState extends State<Home> {
                 Expanded(
                   child: Column(
                     children: [
-                      if (!compactSearch)
+                      if (!compactSearch && !phoneTree)
                         Container(
                           color: Theme.of(context).colorScheme.surface,
                           padding: EdgeInsets.symmetric(
@@ -988,7 +1015,7 @@ class _HomeState extends State<Home> {
                             ],
                           ),
                         ),
-                      const Divider(height: 1),
+                      if (!phoneTree) const Divider(height: 1),
                       Expanded(child: body),
                     ],
                   ),

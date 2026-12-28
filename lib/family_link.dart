@@ -32,6 +32,9 @@ class _FamilyLinkDialogState extends State<_FamilyLinkDialog> {
   String? parent, partner, error, familyId;
   bool saving = false;
   final selected = <String>{};
+  // Keep the focused child search and scroll position when the keyboard
+  // changes the space available for the dialog heading.
+  final _contentKey = GlobalKey();
   String filter = '', kind = 'birth';
   final date = TextEditingController(),
       searchController = TextEditingController();
@@ -220,6 +223,7 @@ class _FamilyLinkDialogState extends State<_FamilyLinkDialog> {
                     date.text.trim() != _initialMarriage(existing)));
     final short = shortDialog(context);
     return AlertDialog(
+      key: ValueKey(short),
       insetPadding: short
           ? const EdgeInsets.all(4)
           : const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
@@ -227,6 +231,7 @@ class _FamilyLinkDialogState extends State<_FamilyLinkDialog> {
       actionsPadding: short ? const EdgeInsets.symmetric(horizontal: 8) : null,
       title: short ? null : Text(t('Propojit rodinu', 'Link a family')),
       content: SizedBox(
+        key: _contentKey,
         width: 460,
         height: parent == null ? 145 : 500,
         child: ListView.builder(

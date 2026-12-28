@@ -84,6 +84,7 @@ class _SurnameSearchState extends State<_SurnameSearch> {
       ),
     ];
     return AlertDialog(
+      key: ValueKey(compact),
       title: compact ? null : Text(t('Podle příjmení', 'By surname')),
       insetPadding: compact ? const EdgeInsets.all(4) : null,
       contentPadding: compact ? const EdgeInsets.fromLTRB(16, 8, 16, 4) : null,

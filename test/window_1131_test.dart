@@ -41,7 +41,7 @@ void main() {
     await tap(t, find.text('Nastavení'));
     expect(find.text('Prostředí'), findsOneWidget);
     expect(t.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'Source files show the abbreviation and preserve staged people on resize',

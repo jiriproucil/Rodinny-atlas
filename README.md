@@ -8,7 +8,18 @@
 
 Start with a family photograph. Name the people you recognize and connect them in a family tree. When you find an entry in a parish register, add a citation and use the research log to keep track of questions you still need to answer.
 
-Family Atlas stores projects on your device. You can edit, browse and export a tree offline. To switch from Czech to English, open **Nastavení → Jazyk** and choose **English**.
+<!-- jpml-release-en -->
+### What's new in 1.15.2
+
+- On Android phones, a compact toolbar gives the tree more room and groups filters, relationship tools and PDF export under Tree options.
+- Search text now stays in place when the on-screen keyboard opens or closes in landscape mode.
+- GEDCOM imports now leave disproven family links out of the tree and record them in the research log for review.
+- GEDCOM and GEDZIP exports now preserve marriage confirmation even when a date is recorded and accept untitled sources and events without a place.
+- Adding a sibling now preserves an existing adoptive family even when the parents are unnamed.
+- The app now rejects incomplete file copies before importing a project or saving an attachment.
+<!-- /jpml-release-en -->
+
+Family Atlas stores projects on your device. You can edit, browse and export a tree offline. To switch from Czech to English, open **Nastavení → Jazyk** and choose **English**. On narrow screens or with larger text, the **Language** and **Theme** menus appear below their labels when space is limited.
 
 ![The complete tree of the fictional Novotný family in Family Atlas](assets/en/tree.png)
 
@@ -44,14 +55,22 @@ If Family Atlas is already on your phone, try your first build in an emulator. S
 
 1. On first launch, explore the fictional Novotný family. To start your own tree, open **Projects** and select **+** next to **Local projects**. Name the project and select **Save**.
 2. In **Family tree**, select **Add person**. Enter a given name or surname. If you only know the year of birth, enter the year. Save the record.
-3. Open the person's profile in **People** and choose **Add parent**, **Add partner** or **Add child**. If both people are already in the project, choose **Link a family**.
-4. Return to **Family tree** and select **Whole tree**. To print a copy, select **Save whole tree as PDF** and choose where to save the file.
+3. Open the person's profile in **People** and choose **Add parent**, **Add partner** or **Add child**. If both people are already in the project, choose **Link a family**. When adding a new person, you can select a sibling without assigning the new person's parents to that sibling if the sibling already has a recorded family with unnamed parents, including an adoptive family.
+4. Return to **Family tree** and select **Whole tree**. To print a copy, select **Save whole tree as PDF** and choose where to save the file. On Android phones, both commands are under **Tree options**. The PDF includes the whole tree even when a filter is active.
+
+On an Android phone, once the tree contains at least one person, tap the sliders icon to open **Tree options**. Choose **Person branch** and select a person, or choose **By surname**, select the surnames and tap **Show**. The menu shows how many people match your selection. Choose **Whole tree** to clear the filter or use **Dim deceased** to make living relatives stand out without moving the view.
+
+With at least two people in the project, open **Tree options → Link a family** to connect them or **Tree options → Relationship path** to see how they are related. Tap the project name to open **Projects**. Use **Menu** to reach other sections. Android’s Back gesture closes the open menu without leaving the selected branch. The compact layout stays in place when you turn the phone sideways.
 
 ![The family tree focused on Anežka Králová, her parents, partners and descendants](assets/en/branch.png)
 
 *Choose **Person branch** to focus on one person and their relatives. For Anežka Králová, 11 of the 17 people remain in view. To see how two people are connected, open a profile, select **Relationship path** and choose the other person.*
 
 Already have a tree in another app? Choose **Projects → Import GEDCOM or GEDZIP**, select the file and review the import summary before confirming.
+
+If a GEDCOM file marks a child's link to a family as disproven, Family Atlas warns you and leaves that link out of the tree, even if it appears elsewhere in the file. After importing, open **Research log** and look for **Disproven family link** to review the people involved and any notes about the link.
+
+If you see **Could not read the entire file.** during import or when adding an attachment, select a complete copy of the file and try again.
 
 ### Link one photo to several people
 
@@ -67,11 +86,15 @@ Open the first person's profile and choose **Photos and documents → Upload fil
 ### Trace a fact back to its source
 
 - Open **Sources → Catalogue → Add source** and enter the name of the parish register. Open the saved source, choose **Add citation** and record the page number and entry.
-- If you are unsure how to read a name, choose **Research log → New entry** and set the status to **To verify**. Attachments stay with the entry. You can also find them in **All files**.
+- If you are unsure how to read a name, choose **Research log → New entry** and set the status to **To verify**. Attachments stay with the entry. You can also find them in **All files**. Open an entry to access **Edit entry** and **Delete entry**. On narrow screens with larger text, these controls may appear on separate lines.
 
 **Optional record translation** requires an internet connection and your own Google Gemini API key. Under **Settings → Optional assistant**, select **Set or replace API key**, then **Translate selected record**. Review and confirm the selected text before sending it to Google. Compare the suggested translation with the original and save it to the research log for review.
 
 ### Back up, transfer or exchange data
+
+GEDCOM and GEDZIP exports preserve explicit confirmation of a marriage alongside its date, including dates written in words. You can also export sources without titles and events without a recorded place.
+
+Choose a destination outside the Atlas database for exported files. If a save fails because storage is full, free up space and try again.
 
 | Goal | What to choose in Projects |
 | --- | --- |
@@ -87,7 +110,18 @@ Open the first person's profile and choose **Photos and documents → Upload fil
 
 Začněte jednou rodinnou fotografií. Ke každému, koho na ní poznáte, přidejte jméno a propojte příbuzné v rodokmenu. Když později najdete zápis v matrice, můžete k němu připojit citaci a do badatelského deníku si poznamenat, co zbývá ověřit.
 
-Rodinný atlas ukládá projekty do zařízení. Rodokmen můžete upravovat, procházet i exportovat bez internetu. Rozhraní přepnete v **Nastavení → Jazyk**.
+<!-- jpml-release-cs -->
+### Co je nového ve verzi 1.15.2
+
+- Na telefonech s Androidem má rodokmen více místa a filtry, nástroje pro práci s příbuzenskými vazbami i export do PDF najdete v nabídce Možnosti rodokmenu.
+- Při zobrazení nebo skrytí klávesnice v režimu na šířku se nyní zachová hledaný text.
+- Při importu GEDCOM se vyvrácené rodinné vazby nyní vynechají z rodokmenu a zapíšou do badatelského deníku k ověření.
+- Export do GEDCOM a GEDZIP nyní zachová potvrzení sňatku i při uvedeném datu a zvládne také prameny bez názvu a události bez místa.
+- Při přidání sourozence se nyní zachová původní adoptivní rodina i v případě, že jména rodičů nejsou známá.
+- Aplikace nyní odmítne neúplně načtené soubory ještě před importem projektu nebo uložením přílohy.
+<!-- /jpml-release-cs -->
+
+Rodinný atlas ukládá projekty do zařízení. Rodokmen můžete upravovat, procházet i exportovat bez internetu. Jazyk rozhraní přepnete v **Nastavení → Jazyk**. Na úzké obrazovce nebo při zvětšeném písmu se nabídky **Jazyk** a **Vzhled** při nedostatku místa zobrazí pod svými popisky.
 
 ![Rodinný atlas s celým rodokmenem fiktivní rodiny Novotných](assets/cs/tree.png)
 
@@ -123,14 +157,22 @@ Pokud už v telefonu Atlas používáte, vyzkoušejte první sestavení raději 
 
 1. Po prvním spuštění si můžete prohlédnout fiktivní rodinu Novotných. Pro vlastní rodokmen otevřete **Projekty** a u nadpisu **Místní projekty** stiskněte **+**. Zadejte název a zvolte **Uložit**.
 2. V části **Rodokmen** zvolte **Přidat osobu**. Vyplňte jméno nebo příjmení. Pokud z data narození znáte jen rok, zadejte rok. Záznam uložte.
-3. V části **Osoby** otevřete kartu uložené osoby a zvolte **Přidat rodiče**, **Přidat partnera** nebo **Přidat dítě**. Pokud už jsou oba lidé v projektu, spojte je přes **Propojit rodinu**.
-4. Vraťte se do **Rodokmenu** a zvolte **Celý rodokmen**. Pro tisk použijte tlačítko **Uložit celý rodokmen jako PDF** a vyberte umístění souboru.
+3. V části **Osoby** otevřete kartu uložené osoby a zvolte **Přidat rodiče**, **Přidat partnera** nebo **Přidat dítě**. Pokud už jsou oba lidé v projektu, spojte je přes **Propojit rodinu**. Při přidávání nové osoby můžete v části **Rodiče a sourozenci** zvolit **Přidat sourozence**. Pokud už má sourozenec zaznamenanou rodinu s neznámými jmény rodičů, například adoptivní rodinu, Atlas mu automaticky nepřiřadí rodiče nově přidávané osoby.
+4. Vraťte se do **Rodokmenu** a zvolte **Celý rodokmen**. Pro tisk zvolte **Uložit celý rodokmen jako PDF** a vyberte umístění souboru. Na telefonu s Androidem najdete obě volby v nabídce **Možnosti rodokmenu**. Do PDF se uloží celý rodokmen i při zapnutém filtru.
+
+Jakmile máte v rodokmenu alespoň jednu osobu, klepněte na telefonu s Androidem na ikonu posuvníků. Otevřou se **Možnosti rodokmenu**. Zvolte **Větev osoby** a vyberte člověka, nebo zvolte **Podle příjmení**, označte příjmení a klepněte na **Zobrazit**. V nabídce uvidíte počet osob odpovídajících výběru. Volbou **Celý rodokmen** filtr zrušíte. Přepínačem **Ztlumit zemřelé** zvýrazníte žijící příbuzné, aniž se změní poloha rodokmenu.
+
+Pokud máte v projektu alespoň dvě osoby, můžete je spojit přes **Možnosti rodokmenu → Propojit rodinu** nebo zjistit jejich příbuznost přes **Možnosti rodokmenu → Příbuzenská cesta**. Klepnutím na název projektu otevřete **Projekty**. Do ostatních částí se dostanete přes **Nabídku**. Gestem Zpět v Androidu zavřete otevřenou nabídku a zůstanete ve vybrané větvi. Kompaktní rozložení se zachová i po otočení telefonu na šířku.
 
 ![Rodokmen zaměřený na Anežku Královou, její rodiče, partnery a potomky](assets/cs/branch.png)
 
 *Volba **Větev osoby** zúží strom na příbuzné vybrané osoby. U Anežky Králové zůstane v záběru 11 ze 17 lidí. Na kartě osoby zvolte **Příbuzenská cesta** a vyberte druhého člověka. Atlas ukáže, jak jsou propojeni.*
 
 Máte už rodokmen v jiném programu? V části **Projekty → Importovat GEDCOM nebo GEDZIP** vyberte soubor a před potvrzením zkontrolujte přehled načtených údajů.
+
+Pokud je v souboru GEDCOM vazba dítěte na rodinu označena jako vyvrácená, Atlas vás upozorní a vazbu do rodokmenu nezařadí, ani když se v souboru objeví opakovaně. Po importu otevřete **Badatelský deník** a vyhledejte zápis **Vyvrácená vazba na rodinu**. Najdete v něm dotčené osoby a případné poznámky k vazbě.
+
+Pokud se při importu nebo přidávání přílohy zobrazí hlášení **Soubor nelze celý přečíst.**, vyberte úplnou kopii souboru a zkuste to znovu.
 
 ### Jedna fotografie u více lidí
 
@@ -146,11 +188,15 @@ Na kartě první osoby přejděte k části **Fotografie a dokumenty → Nahrát
 ### Jak dohledat původ údaje
 
 - V **Pramenech** otevřete **Katalog → Přidat pramen** a zapište název matriky. U uloženého pramene zvolte **Přidat citaci** a doplňte například číslo stránky a konkrétní zápis.
-- Pokud si nejste jistí přečteným jménem, otevřete **Badatelský deník → Nový zápis** a zvolte stav **K ověření**. Přílohy deníku zůstávají u daného zápisu. Najdete je i v části **Všechny soubory**.
+- Pokud si nejste jistí přečteným jménem, otevřete **Badatelský deník → Nový zápis** a zvolte stav **K ověření**. Přílohy deníku zůstávají u daného zápisu. Najdete je i v části **Všechny soubory**. Po otevření zápisu můžete zvolit **Upravit zápis** nebo **Odstranit záznam**. Na úzké obrazovce se zvětšeným písmem se tato tlačítka mohou zobrazit pod sebou.
 
 **Volitelný překlad zápisu** vyžaduje internet a vlastní API klíč Google Gemini. V části **Nastavení → Volitelná asistence** zvolte **Vložit nebo změnit API klíč** a potom **Přeložit vybraný zápis**. Před odesláním do Googlu zkontrolujte vybraný text a potvrďte ho. Návrh můžete porovnat s originálem a uložit do deníku k ověření.
 
 ### Záloha, přenos a výměna dat
+
+Při exportu do GEDCOM a GEDZIP se spolu s datem sňatku zachová i výslovné potvrzení, že se sňatek uskutečnil. Platí to i pro slovně zapsané datum. Exportovat můžete také prameny bez názvu a události bez uvedeného místa.
+
+Exportované soubory ukládejte mimo databázi Atlasu. Pokud se uložení nezdaří kvůli nedostatku místa, uvolněte místo v úložišti a zkuste to znovu.
 
 | Co chcete udělat | Co zvolit v části Projekty |
 | --- | --- |

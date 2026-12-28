@@ -10,8 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _GedPicker extends FilePicker {
-  _GedPicker({this.zipName});
+  _GedPicker({this.zipName, this.missingBytes = 0});
   final String? zipName;
+  final int missingBytes;
 
   @override
   Future<FilePickerResult?> pickFiles({
@@ -28,6 +29,7 @@ class _GedPicker extends FilePicker {
     bool lockParentWindow = false,
     bool readSequential = false,
   }) async {
+    expect(withData, isFalse);
     final bytes = utf8.encode('''0 HEAD
 1 GEDC
 2 VERS 7.0
@@ -59,7 +61,11 @@ class _GedPicker extends FilePicker {
       ]);
     }
     return FilePickerResult([
-      PlatformFile(name: 'rodina.ged', size: bytes.length, bytes: bytes),
+      PlatformFile(
+        name: 'rodina.ged',
+        size: bytes.length + missingBytes,
+        bytes: bytes,
+      ),
     ]);
   }
 }
@@ -102,6 +108,17 @@ void main() {
     await tap(t, 'Vytvořit nový projekt');
     expect(vault.open(vault.current!).families.single.children.keys, ['C']);
     expect(find.textContaining('Rodiny: 1'), findsOneWidget);
+  });
+
+  testWidgets('An incomplete copy never reaches project creation', (t) async {
+    FilePicker.platform = _GedPicker(missingBytes: 17);
+    await start(t);
+    await tap(t, 'Projekty');
+    final before = vault.listProjects().length;
+    await tap(t, 'Importovat GEDCOM nebo GEDZIP');
+    expect(find.textContaining('Soubor nelze celý přečíst'), findsOneWidget);
+    expect(find.text('Náhled přenosu'), findsNothing);
+    expect(vault.listProjects(), hasLength(before));
   });
 
   testWidgets('An Android GEDZIP export can be imported without renaming', (

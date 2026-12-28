@@ -1289,7 +1289,7 @@ extension _People on _HomeState {
   }
 
   Future<void> profile(String id) async {
-    final desktop = MediaQuery.sizeOf(context).width >= 830;
+    final desktop = !androidPhone && MediaQuery.sizeOf(context).width >= 830;
     Widget cardAction(String label, IconData icon, VoidCallback run) => desktop
         ? TextButton.icon(
             icon: Icon(icon, size: 17),

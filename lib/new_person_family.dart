@@ -63,11 +63,12 @@ class _NewPersonFamily {
     final parentIds = parents.map((p) => p.id).toSet();
     final sharedChildren = {person.id};
     for (final sibling in siblings) {
-      final known = {
-        for (final f in data.families)
-          if (f.children.containsKey(sibling)) ...f.parents,
-      };
-      if (parentIds.any(known.contains)) continue;
+      // An adoption or marriage can be documented even if the parents
+      // are unnamed. A new sibling alone does not identify those parents.
+      final known = data.families.where(
+        (f) => !f.siblingGroup && f.children.containsKey(sibling),
+      );
+      if (known.any((f) => f.parents.any(parentIds.contains))) continue;
       if (parentIds.isNotEmpty && known.isEmpty) {
         sharedChildren.add(sibling);
       } else {

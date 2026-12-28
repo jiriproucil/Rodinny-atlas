@@ -25,6 +25,7 @@ extension _Library on _HomeState {
     ),
   );
   Widget pageList(List<Widget> children) => ListView(
+    key: ValueKey(tab),
     padding: const EdgeInsets.fromLTRB(19, 6, 19, 30),
     children: [
       for (final w in children)
@@ -717,14 +718,15 @@ extension _Library on _HomeState {
               onTap: () => guard(() => openFileRecord(file, files)),
               trailing: saveCopyButton(file),
             ),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               TextButton.icon(
                 onPressed: () => guard(() => edit(entry)),
                 icon: const Icon(Icons.edit_outlined),
                 label: Text(t('Upravit zápis', 'Edit entry')),
               ),
-              const Spacer(),
               deleteRecordButton(
                 label: t('Odstranit záznam', 'Delete entry'),
                 description: () => files.isEmpty
@@ -805,7 +807,7 @@ extension _Library on _HomeState {
     // Mobile providers can omit genealogy formats from extension filters.
     // Validate the selected name and contents below.
     final picked = await FilePicker.platform.pickFiles(
-      withData: true,
+      withData: false,
       type: _isMobile ? FileType.any : FileType.custom,
       allowedExtensions: _isMobile
           ? null
@@ -813,15 +815,34 @@ extension _Library on _HomeState {
           ? ['json']
           : ['ged', 'gdz', 'gedzip', 'zip'],
     );
-    if (picked == null || !mounted) return;
-    final item = picked.files.single;
-    final bytes = item.bytes ?? await File(item.path!).readAsBytes();
+    if (picked == null) return;
+    final inputs = [...picked.files];
+    final Transfer? result;
+    try {
+      if (!mounted) return;
+      result = await _readImport(mode, inputs);
+    } finally {
+      if (Platform.isAndroid) {
+        for (final item in inputs) {
+          final file = item.path;
+          if (file != null) await _discardPickerCopy(File(file));
+        }
+      }
+    }
+    if (result case final Transfer preview) {
+      await confirmImport(preview, () => vault.create(preview));
+    }
+  }
+
+  Future<Transfer?> _readImport(String mode, List<PlatformFile> inputs) async {
+    final item = inputs.single;
     if (mode == 'native' && !item.name.toLowerCase().endsWith('.json') ||
         mode == 'ged' &&
             !item.name.toLowerCase().endsWith('.ged') &&
             !isGedZipName(item.name)) {
       throw FormatException(t('Nesprávný typ souboru', 'Unexpected file type'));
     }
+    final bytes = await _readPickedFile(item);
     var result = readExchange(bytes, item.name);
     if (mode == 'ged' &&
         item.name.toLowerCase().endsWith('.ged') &&
@@ -839,13 +860,14 @@ extension _Library on _HomeState {
           ),
         },
       );
-      if (choice == null) return;
+      if (choice == null) return null;
       if (choice == 'files') {
         final selected = await FilePicker.platform.pickFiles(
           allowMultiple: true,
-          withData: true,
+          withData: false,
         );
-        if (selected == null) return;
+        if (selected == null) return null;
+        inputs.addAll(selected.files);
         final paths = result.warnings.keys
             .where((s) => s.startsWith('FILE · '))
             .map((s) => s.substring('FILE · '.length));
@@ -861,7 +883,7 @@ extension _Library on _HomeState {
           final options = entry.value;
           var index = options.first;
           if (options.length > 1 || uses[index]! > 1) {
-            if (!mounted) return;
+            if (!mounted) return null;
             final picked = await choose(
               context,
               t,
@@ -873,13 +895,11 @@ extension _Library on _HomeState {
                 'skip': t('Vynechat přílohu', 'Skip this attachment'),
               },
             );
-            if (picked == null) return;
+            if (picked == null) return null;
             if (picked == 'skip') continue;
             index = int.parse(picked);
           }
-          final file = selected.files[index];
-          mapped[entry.key] =
-              file.bytes ?? await File(file.path!).readAsBytes();
+          mapped[entry.key] = await _readPickedFile(selected.files[index]);
         }
         result = readExchange(
           bytes,
@@ -889,7 +909,7 @@ extension _Library on _HomeState {
         );
       }
     }
-    await confirmImport(result, () => vault.create(result));
+    return result;
   }
 
   Future<void> restoreBackup() async {
@@ -1337,35 +1357,54 @@ extension _Library on _HomeState {
     );
   }
 
-  Widget settingsPage() => pageList([
-    section(t('Prostředí', 'Appearance')),
-    ListTile(
-      leading: const Icon(Icons.language),
-      title: Text(t('Jazyk', 'Language')),
-      trailing: DropdownButton<String>(
-        value: widget.en ? 'en' : 'cs',
-        items: const [
-          DropdownMenuItem(value: 'cs', child: Text('Čeština')),
-          DropdownMenuItem(value: 'en', child: Text('English')),
-        ],
-        onChanged: (v) => widget.configure('locale', v!),
-      ),
-    ),
-    ListTile(
-      leading: const Icon(Icons.contrast),
-      title: Text(t('Vzhled', 'Theme')),
-      trailing: DropdownButton<String>(
-        value: widget.theme,
+  Widget _settingChoice(
+    IconData icon,
+    String label,
+    String preference,
+    String value,
+    Map<String, String> options,
+  ) => LayoutBuilder(
+    builder: (context, bounds) {
+      final stacked =
+          bounds.maxWidth < 100 + MediaQuery.textScalerOf(context).scale(320);
+      final dropdown = DropdownButton<String>(
+        value: value,
+        isExpanded: stacked,
+        itemHeight: stacked ? null : kMinInteractiveDimension,
         items: [
-          for (final e in {
-            'system': t('Podle systému', 'System'),
-            'light': t('Světlý', 'Light'),
-            'dark': t('Tmavý', 'Dark'),
-          }.entries)
+          for (final e in options.entries)
             DropdownMenuItem(value: e.key, child: Text(e.value)),
         ],
-        onChanged: (v) => widget.configure('theme', v!),
-      ),
+        onChanged: (v) => widget.configure(preference, v!),
+      );
+      return ListTile(
+        leading: Icon(icon),
+        title: Text(label),
+        subtitle: stacked ? dropdown : null,
+        trailing: stacked ? null : dropdown,
+      );
+    },
+  );
+
+  Widget settingsPage() => pageList([
+    section(t('Prostředí', 'Appearance')),
+    _settingChoice(
+      Icons.language,
+      t('Jazyk', 'Language'),
+      'locale',
+      widget.en ? 'en' : 'cs',
+      const {'cs': 'Čeština', 'en': 'English'},
+    ),
+    _settingChoice(
+      Icons.contrast,
+      t('Vzhled', 'Theme'),
+      'theme',
+      widget.theme,
+      {
+        'system': t('Podle systému', 'System'),
+        'light': t('Světlý', 'Light'),
+        'dark': t('Tmavý', 'Dark'),
+      },
     ),
     section(t('Volitelná asistence', 'Optional assistant')),
     ListTile(

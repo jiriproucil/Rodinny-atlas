@@ -376,7 +376,7 @@ class Vault {
       db.execute('COMMIT');
       return result;
     } catch (_) {
-      db.execute('ROLLBACK');
+      if (!db.autocommit) db.execute('ROLLBACK');
       rethrow;
     }
   }
@@ -444,7 +444,9 @@ class Vault {
       db.execute('COMMIT');
       data.revision++;
     } catch (_) {
-      db.execute('ROLLBACK');
+      // SQLite can already have rolled back on disk full or an I/O error.
+      // A second rollback would hide the original reason the save failed.
+      if (!db.autocommit) db.execute('ROLLBACK');
       rethrow;
     }
   }
@@ -534,6 +536,18 @@ class Vault {
     }
   }, beforeWrite);
 
+  bool _isOtherVault(Directory directory) {
+    // Windows discovery also recognises an Atlas folder containing only
+    // settings, e.g. while its last project is temporarily unavailable.
+    if (path.basename(directory.path).toLowerCase() == 'atlas' &&
+        File(path.join(directory.path, 'settings.db')).existsSync()) {
+      return true;
+    }
+    return directory.listSync().whereType<File>().any(
+      (file) => projectFileId(file) != null,
+    );
+  }
+
   Future<void> _writeExport(
     File destination,
     Future<void> Function(File) write,
@@ -557,10 +571,7 @@ class Vault {
                   destination.parent.resolveSymbolicLinksSync(),
                   root.resolveSymbolicLinksSync(),
                 ) ||
-                settings &&
-                    destination.parent.listSync().whereType<File>().any(
-                      (file) => projectFileId(file) != null,
-                    ))) {
+                settings && _isOtherVault(destination.parent))) {
       throw const FormatException(
         'Vyberte jiné umístění mimo databázi Atlasu. / Choose a destination outside the Atlas database.',
       );

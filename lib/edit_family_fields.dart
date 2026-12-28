@@ -51,6 +51,8 @@ class _EditFamilyFieldsState extends State<_EditFamilyFields> {
             ),
           ];
           return AlertDialog(
+            // The full title and actions only fit after the keyboard has left.
+            key: ValueKey(short),
             insetPadding: short
                 ? const EdgeInsets.all(4)
                 : const EdgeInsets.symmetric(horizontal: 16, vertical: 18),

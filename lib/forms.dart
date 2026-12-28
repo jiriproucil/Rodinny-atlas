@@ -259,12 +259,17 @@ Future<String?> choose(
   bool search = false,
 }) {
   String term = '';
+  // The keyboard can remove both title and actions in landscape. Keep the
+  // search field's editing value and focus in sync with the filtered list.
+  final searchKey = search ? GlobalKey() : null;
   return showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) {
         final short = search && shortDialog(ctx);
         return AlertDialog(
+          // Don't animate the full heading into the previous keyboard inset.
+          key: ValueKey(short),
           insetPadding: short
               ? const EdgeInsets.all(4)
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
@@ -277,6 +282,7 @@ Future<String?> choose(
               children: [
                 if (search)
                   TextField(
+                    key: searchKey,
                     autofocus: true,
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search),

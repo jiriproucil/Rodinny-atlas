@@ -265,13 +265,23 @@ void main() {
 
         Future<void> pick(String name) =>
             tap(find.text(a.people[name]!.pickerLabel));
+        Future<void> relationshipPath() async {
+          if (compact) {
+            await tap(find.byTooltip('Možnosti rodokmenu'));
+            await tap(find.text('Příbuzenská cesta'));
+          } else {
+            await tap(find.byTooltip('Příbuzenská cesta'));
+          }
+        }
+
         if (viaPath) {
-          await tap(find.byTooltip('Příbuzenská cesta'));
+          await relationshipPath();
           await pick('Adam');
           await pick('Jan');
           await tap(find.text('Propojit tyto osoby'));
           await tap(find.textContaining('Jsou sourozenci'));
         } else {
+          if (compact) await tap(find.byTooltip('Možnosti rodokmenu'));
           await tap(find.text('Propojit rodinu'));
         }
         await tap(find.text('Rodič'));
@@ -293,7 +303,7 @@ void main() {
           'Jan': 'birth',
         });
         if (!viaPath) {
-          await tap(find.byTooltip('Příbuzenská cesta'));
+          await relationshipPath();
           await pick('Adam');
           await pick('Jan');
         }

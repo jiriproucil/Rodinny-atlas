@@ -81,7 +81,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tree.plan.points.keys, ['p0']);
       final camera = tree.camera.value.clone();
-      await tester.tap(find.byTooltip('Uložit celý rodokmen jako PDF'));
+      await tester.tap(find.byTooltip('Možnosti rodokmenu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Uložit celý rodokmen jako PDF'));
       await _pumpUntil(
         tester,
         () => find.text('PDF uloženo').evaluate().isNotEmpty,

@@ -507,6 +507,7 @@ Transfer readExchange(
 
   final pedigrees = <String, Map<String, String>>{};
   final conflictingPedigrees = <(String, String)>{};
+  final disproven = <String, Map<String, Set<String>>>{};
   for (final n in roots.where((e) => e.key == 'INDI')) {
     n.used = true;
     final names = n.all('NAME');
@@ -550,6 +551,18 @@ Transfer readExchange(
       ];
       final family = resolve(f, 'FAM');
       if (family == null) continue;
+      for (final stat in f.all('STAT')) {
+        if (stat.text().trim().toUpperCase() != 'DISPROVEN') {
+          stat.used = false; // Keep reporting unsupported statuses.
+          continue;
+        }
+        final excluded = disproven[family.id] ??= {};
+        final evidence = excluded[p.id] ??= {};
+        if (kinds.isNotEmpty) evidence.add('PEDI · ${kinds.join(' / ')}');
+        final note = notes(f);
+        if (note.isNotEmpty) evidence.add(note);
+      }
+      if (disproven[family.id]?.containsKey(p.id) == true) continue;
       final members = pedigrees[family.id] ??= {};
       members[p.id] ??= 'unknown';
       final key = (family.id, p.id);
@@ -600,6 +613,29 @@ Transfer readExchange(
       for (final id in members('CHIL')) id: 'unknown',
       ...?(pedigrees[n.id]),
     };
+    // Exclude the link after merging both directions so neither CHIL nor
+    // a repeated FAMC can turn a rejected claim into a real relationship.
+    final excluded = disproven[famId];
+    if (excluded != null) {
+      for (final entry in excluded.entries) {
+        final child = entry.key;
+        children.remove(child);
+        out.warn('FAMC/STAT DISPROVEN · $child → $famId');
+        atlas.journal.add({
+          'id': newId(),
+          'title': 'Vyvrácená vazba na rodinu / Disproven family link',
+          'note': [
+            'GEDCOM · $famId · FAMC/STAT DISPROVEN',
+            'CHIL · ${atlas.people[child]!.pickerLabel} (@$child@)',
+            for (final id in listed)
+              '${atlas.people[id]?.pickerLabel ?? id} (@$id@)',
+            ...entry.value,
+          ].join('\n'),
+          'date': '',
+          'status': 'pending',
+        });
+      }
+    }
     for (final id in [...listed, ...children.keys]) {
       if (!atlas.people.containsKey(id)) out.warn('Missing INDI · $id');
     }
@@ -678,18 +714,17 @@ Transfer readExchange(
       });
       continue;
     }
-    atlas.families.add(
-      Family(
-        famId,
-        ids,
-        children: children,
-        date: date,
-        datePhrase: phrase,
-        marriageAffirmed: marr?.value == 'Y',
-        unnamedParents: ids.isEmpty && !siblings,
-        separateParentage: n.one('_ATLAS_SEPARATE') == 'Y',
-      ),
+    final family = Family(
+      famId,
+      ids,
+      children: children,
+      date: date,
+      datePhrase: phrase,
+      marriageAffirmed: marr?.value == 'Y',
+      unnamedParents: ids.isEmpty && !siblings,
+      separateParentage: n.one('_ATLAS_SEPARATE') == 'Y',
     );
+    if (excluded == null || !family.emptyLink) atlas.families.add(family);
   }
   // Files in the research library may have no person or citation yet.
   for (final n in roots.where(
@@ -1182,7 +1217,7 @@ Uint8List writeGed(
       }
       if (detail.isNotEmpty) put(2, 'NOTE', detail);
       putDate(2, e['date'] as String, e['datePhrase'] ?? '');
-      if (e['place'] != '') put(2, 'PLAC', e['place']);
+      if ((e['place'] ?? '') != '') put(2, 'PLAC', e['place']);
       for (final id in strings(e['citations'])) {
         final c = citations[id]!;
         ref(2, 'SOUR', ss[c['source']]!);
@@ -1223,7 +1258,7 @@ Uint8List writeGed(
       );
     }
     if (f.hasMarriage) {
-      put(1, 'MARR', f.marriageAffirmed && f.dateLabel.isEmpty ? 'Y' : '');
+      put(1, 'MARR', f.marriageAffirmed ? 'Y' : '');
       putDate(2, f.date, f.datePhrase);
     }
     for (final c in f.children.keys) {
@@ -1251,7 +1286,7 @@ Uint8List writeGed(
   }
   for (final s in a.sources) {
     lines.add('0 ${ss[s['id']]} SOUR');
-    put(1, 'TITL', s['title']);
+    if ((s['title'] ?? '') != '') put(1, 'TITL', s['title']);
     if ((s['author'] ?? '') != '') put(1, 'AUTH', s['author']);
     if ((s['abbr'] ?? '') != '') put(1, 'ABBR', s['abbr']);
     if (repos.containsKey(s['archive'])) {

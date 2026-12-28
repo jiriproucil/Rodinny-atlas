@@ -7,6 +7,7 @@ import 'forms.dart' show Tr;
 import 'model.dart';
 import 'person_style.dart';
 part 'tree_surname_filter.dart';
+part 'tree_phone.dart';
 part 'tree_layout.dart';
 part 'tree_timeline.dart';
 
@@ -168,11 +169,13 @@ class TreeView extends StatefulWidget {
     required this.onActions,
     required this.onNew,
     required this.onLinkFamily,
+    this.phoneActions,
   });
   final Atlas data;
   final bool en;
   final ValueChanged<String> onPerson, onActions;
   final VoidCallback onNew, onLinkFamily;
+  final PhoneTreeActions? phoneActions;
   @override
   State<TreeView> createState() => TreeViewState();
 }
@@ -333,6 +336,16 @@ class TreeViewState extends State<TreeView>
           }
         : const {};
   }
+
+  void _setDimDeceased(bool value) => setState(() {
+    _dimDeceased = value;
+    _updateMuted();
+  });
+
+  String? get _selection => focus != null
+      ? widget.data.people[focus]!.name
+      : _surname?.names.join(', ');
+  String get _counts => '${plan.points.length} / ${widget.data.people.length}';
 
   Future<void> _filterSurname() async {
     final chosen = await showDialog<_SurnameFilter>(
@@ -679,9 +692,10 @@ class TreeViewState extends State<TreeView>
     );
   }
 
-  Widget _tree(BuildContext context, double height) {
-    final dark = Theme.of(context).brightness == Brightness.dark,
-        color = Theme.of(context).colorScheme;
+  Widget _toolbar(double height) {
+    if (widget.phoneActions case final actions?) {
+      return _phoneHeader(actions);
+    }
     final toolbar = Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
       alignment: Alignment.centerLeft,
@@ -718,10 +732,7 @@ class TreeViewState extends State<TreeView>
             avatar: const Icon(Icons.tonality, size: 18),
             label: Text(t('Ztlumit zemřelé', 'Dim deceased')),
             selected: _dimDeceased,
-            onSelected: (value) => setState(() {
-              _dimDeceased = value;
-              _updateMuted();
-            }),
+            onSelected: _setDimDeceased,
           ),
           OutlinedButton.icon(
             onPressed: widget.data.people.length < 2
@@ -730,16 +741,9 @@ class TreeViewState extends State<TreeView>
             icon: const Icon(Icons.family_restroom),
             label: Text(t('Propojit rodinu', 'Link a family')),
           ),
-          if (focus != null)
+          if (_selection case final selection?)
             Text(
-              '${widget.data.people[focus]!.name} · ${plan.points.length} / ${widget.data.people.length}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          if (_surname case final filter?)
-            Text(
-              '${filter.names.join(', ')} · ${plan.points.length} / ${widget.data.people.length}',
+              '$selection · $_counts',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
@@ -747,12 +751,18 @@ class TreeViewState extends State<TreeView>
         ],
       ),
     );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: height * .5),
+      child: SingleChildScrollView(primary: false, child: toolbar),
+    );
+  }
+
+  Widget _tree(BuildContext context, double height) {
+    final dark = Theme.of(context).brightness == Brightness.dark,
+        color = Theme.of(context).colorScheme;
     return Column(
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: height * .5),
-          child: SingleChildScrollView(primary: false, child: toolbar),
-        ),
+        _toolbar(height),
         const Divider(height: 1),
         Expanded(
           child: LayoutBuilder(

@@ -120,6 +120,19 @@ extension _Media on _HomeState {
     );
   }
 
+  Future<Uint8List> _readPickedFile(PlatformFile item) async {
+    final path = item.path;
+    final bytes =
+        item.bytes ?? (path == null ? null : await File(path).readAsBytes());
+    // The picker reports size 0 for both an empty file and an unknown size.
+    if (bytes == null || item.size > 0 && bytes.length != item.size) {
+      throw FormatException(
+        t('Soubor nelze celý přečíst.', 'Could not read the entire file.'),
+      );
+    }
+    return bytes;
+  }
+
   Future<Transfer?> pickAttachment({bool camera = false}) async {
     final Uint8List bytes;
     final String name;
@@ -129,10 +142,21 @@ extension _Media on _HomeState {
       bytes = await photo.readAsBytes();
       name = photo.name;
     } else {
-      final picked = await FilePicker.platform.pickFiles(withData: true);
+      // Android already caches a copy. Reading the path in Dart avoids
+      // allocating another full copy in the picker and its platform channel.
+      final picked = await FilePicker.platform.pickFiles(
+        withData: !Platform.isAndroid,
+      );
       if (picked == null) return null;
       final item = picked.files.single;
-      bytes = item.bytes ?? await File(item.path!).readAsBytes();
+      try {
+        bytes = await _readPickedFile(item);
+      } finally {
+        final path = item.path;
+        if (Platform.isAndroid && path != null) {
+          await _discardPickerCopy(File(path));
+        }
+      }
       name = item.name;
     }
     return Transfer(Atlas(''), '')..attach(name, bytes);
