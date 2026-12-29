@@ -167,6 +167,33 @@ ThemeData atlasTheme(bool dark) {
   );
 }
 
+class _AtlasLogo extends StatelessWidget {
+  const _AtlasLogo(this.size, {this.onForest = false});
+
+  final double size;
+  final bool onForest;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    // Keep the tinted texture's outermost pixels outside the clip. They
+    // can leave a hairline at fractional display scales on Android.
+    child: Center(
+      widthFactor: .97,
+      heightFactor: .97,
+      child: Image.asset(
+        'assets/atlas-tree.png',
+        width: size,
+        height: size,
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+        color: onForest || Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xffe7d7ac)
+            : const Color(0xff234332),
+        excludeFromSemantics: true,
+      ),
+    ),
+  );
+}
+
 class AtlasApp extends StatefulWidget {
   const AtlasApp(this.vault, {super.key});
   final Vault vault;
@@ -568,17 +595,13 @@ class _HomeState extends State<Home> {
 
   Future<void> showRelationshipPath(String start, String end) async {
     final steps = data.route(start, end);
-    final directLine =
-        data.wouldCycle(start, end) || data.wouldCycle(end, start);
-    final sharedParents = directLine
-        ? const <String>{}
-        : {
-            for (final f in data.families)
-              if (f.children.containsKey(start)) ...f.parents,
-          }.intersection({
-            for (final f in data.families)
-              if (f.children.containsKey(end)) ...f.parents,
-          });
+    // Adoption can give a parent and child a shared parent as well.
+    // Show both roles even when the shortest path uses only one of them.
+    Set<String> parentsOf(String id) => {
+      for (final f in data.families)
+        if (f.children.containsKey(id)) ...f.parents,
+    };
+    final sharedParents = parentsOf(start).intersection(parentsOf(end));
     final makeLink = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -695,18 +718,14 @@ class _HomeState extends State<Home> {
           children: [
             if (!compact) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(21, 27, 18, 24),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.park_outlined,
-                      color: Color(0xffd9c79d),
-                      size: 38,
-                    ),
-                    const SizedBox(height: 8),
+                    const _AtlasLogo(84, onForest: true),
+                    const SizedBox(height: 4),
                     Text(
                       t('Rodinný atlas', 'Family Atlas'),
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontFamily: 'AtlasSerif',
                         fontSize: 25,
@@ -729,6 +748,8 @@ class _HomeState extends State<Home> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 children: [
+                  if (compact)
+                    const Center(child: _AtlasLogo(48, onForest: true)),
                   for (var i = 0; i < pages.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),

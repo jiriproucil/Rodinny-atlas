@@ -122,6 +122,8 @@ app.*.map.json
 *.tiff
 *.png
 !/assets/novotni-1908.png
+!/assets/atlas-tree.png
+!/android/app/src/main/res/drawable-xxxhdpi/atlas_tree.png
 !/android/app/src/main/res/mipmap-*/ic_launcher.png
 !/ios/Runner/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 !/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage*.png

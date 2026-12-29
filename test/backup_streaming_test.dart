@@ -170,4 +170,22 @@ void main() {
     expect(vault.projects().keys, [id]);
     noScratchFiles();
   });
+
+  test(
+    'A checksummed backup with a lost catalogue cannot discard attachments',
+    () async {
+      final data = Transfer(Atlas('Sample'), 'fixture')
+        ..attach('scan.txt', [1, 2, 3]);
+      final id = vault.create(data);
+      vault.open(id);
+      final body = data.atlas.toJson()..remove('media');
+      vault.active!.execute('UPDATE project SET body=?', [jsonEncode(body)]);
+      final snapshot = File('${dir.path}/$id.atlasdb').readAsBytesSync();
+      input.writeAsBytesSync(legacyBackup(snapshot));
+      await expectLater(vault.prepareRestore(input), throwsFormatException);
+      expect(vault.listProjects(), hasLength(1));
+      expect(vault.bytes(data.blobs.keys.single), [1, 2, 3]);
+      noScratchFiles();
+    },
+  );
 }

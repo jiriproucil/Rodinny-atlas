@@ -245,7 +245,6 @@ class TreeViewState extends State<TreeView>
       final previous = plan;
       final sameOverview =
           focus == null &&
-          _surname == null &&
           !frame.isEmpty &&
           oldWidget.data.projectIdentity == widget.data.projectIdentity &&
           previous.points.isNotEmpty;
@@ -259,7 +258,11 @@ class TreeViewState extends State<TreeView>
       final previousSurname = _surname;
       final previousPoint = plan.points[focus];
       layout();
-      if (sameOverview) _restoreOverview(previous);
+      // An active surname filter can gain or lose cards after an edit.
+      // Keep the fitted result or the card being read, as in the full tree.
+      if (sameOverview && previousSurname == _surname) {
+        _restoreOverview(previous);
+      }
       if (previousSurname != null && _surname == null) {
         openOverview();
       } else if (!frame.isEmpty && !_hasVisibleCard()) {

@@ -335,7 +335,25 @@ class Vault {
     if (body is! Json || body['version'] is! int) {
       throw const FormatException('Invalid project header');
     }
-    return Atlas.read(body);
+    final atlas = Atlas.read(body);
+    // Unlike optional fields inside individual records, these lists are
+    // always written, even when empty. Losing one must not turn a damaged
+    // project or backup into a valid, partially empty draft.
+    for (final section in const [
+      'people',
+      'families',
+      'sources',
+      'citations',
+      'journal',
+      'media',
+    ]) {
+      if (body[section] == null) {
+        throw FormatException(
+          'V projektu chybí seznam / Missing project list · $section',
+        );
+      }
+    }
+    return atlas;
   }
 
   Atlas? reloadIfChanged(int revision) {
@@ -438,6 +456,13 @@ class Vault {
       for (final row in db.select('SELECT hash FROM media')) {
         if (!keep.remove(row['hash'])) {
           db.execute('DELETE FROM media WHERE hash=?', [row['hash']]);
+          // A damaged table can have lost its unique key. A second row
+          // for a referenced hash would delete the first one as well.
+          if (db.updatedRows != 1) {
+            throw const FormatException(
+              'Poškozená tabulka příloh / Damaged attachment table',
+            );
+          }
         }
       }
       if (keep.isNotEmpty) throw const FormatException('Missing media bytes');

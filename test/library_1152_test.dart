@@ -42,6 +42,47 @@ Future<void> _smallScreen(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('The tree logo sits above the menu and adapts to the theme', (
+    t,
+  ) async {
+    await _open(t, 'Nastavení');
+    final logos = find.byWidgetPredicate(
+      (widget) =>
+          widget is Image &&
+          widget.image is ResizeImage &&
+          (widget.image as ResizeImage).imageProvider ==
+              const AssetImage('assets/atlas-tree.png'),
+    );
+    expect(
+      t.getBottomLeft(logos.first).dy,
+      lessThan(t.getTopLeft(find.text('Rodokmen')).dy),
+    );
+    expect(t.widget<Image>(logos.first).color, const Color(0xffe7d7ac));
+    await t.ensureVisible(find.text(appVersion));
+    await t.pumpAndSettle();
+    expect(t.widget<Image>(logos.last).color, const Color(0xff234332));
+    Scrollable.of(t.element(find.text(appVersion))).position.jumpTo(0);
+    await t.pumpAndSettle();
+    await _smallScreen(t);
+    await _tap(t, find.text('Podle systému'));
+    await _tap(t, find.text('Tmavý'));
+    await t.scrollUntilVisible(
+      find.text(appVersion),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.pumpAndSettle();
+    expect(t.widget<Image>(logos).color, const Color(0xffe7d7ac));
+    expect(t.getSize(find.text(appVersion)).height, lessThan(60));
+    await _tap(t, find.byTooltip('Nabídka'));
+    final logo = find.descendant(of: find.byType(Drawer), matching: logos);
+    expect(
+      t.getBottomLeft(logo).dy,
+      lessThan(t.getTopLeft(find.text('Rodokmen')).dy),
+    );
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('Theme selection fits a narrow screen with larger text', (
     t,
   ) async {

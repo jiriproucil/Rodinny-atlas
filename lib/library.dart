@@ -1466,17 +1466,32 @@ extension _Library on _HomeState {
       translate,
     ),
     section(t('O aplikaci', 'About')),
-    ListTile(
-      title: Text(t('Rodinný atlas', 'Family Atlas')),
-      subtitle: const Text(appVersion),
-      trailing: TextButton(
-        onPressed: () => showLicensePage(
-          context: context,
-          applicationName: t('Rodinný atlas', 'Family Atlas'),
-          applicationVersion: appVersion,
-        ),
-        child: Text(t('Licence', 'Licenses')),
-      ),
+    LayoutBuilder(
+      builder: (context, bounds) {
+        final name = t('Rodinný atlas', 'Family Atlas');
+        final stacked =
+            bounds.maxWidth < 110 + MediaQuery.textScalerOf(context).scale(220);
+        final licenses = TextButton(
+          onPressed: () => showLicensePage(
+            context: context,
+            applicationName: name,
+            applicationVersion: appVersion,
+            applicationIcon: const _AtlasLogo(88),
+          ),
+          child: Text(t('Licence', 'Licenses')),
+        );
+        return ListTile(
+          leading: const _AtlasLogo(48),
+          title: Text(name),
+          subtitle: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [const Text(appVersion), licenses],
+                )
+              : const Text(appVersion),
+          trailing: stacked ? null : licenses,
+        );
+      },
     ),
     ListTile(
       title: Text(t('Autor', 'Author')),

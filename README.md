@@ -9,21 +9,25 @@
 Start with a family photograph. Name the people you recognize and connect them in a family tree. When you find an entry in a parish register, add a citation and use the research log to keep track of questions you still need to answer.
 
 <!-- jpml-release-en -->
-### What's new in 1.15.2
+### What's new in 1.15.3
 
-- On Android phones, a compact toolbar gives the tree more room and groups filters, relationship tools and PDF export under Tree options.
-- Search text now stays in place when the on-screen keyboard opens or closes in landscape mode.
-- GEDCOM imports now leave disproven family links out of the tree and record them in the research log for review.
-- GEDCOM and GEDZIP exports now preserve marriage confirmation even when a date is recorded and accept untitled sources and events without a place.
-- Adding a sibling now preserves an existing adoptive family even when the parents are unnamed.
-- The app now rejects incomplete file copies before importing a project or saving an attachment.
+- After you edit a tree filtered by surname, Atlas keeps all results in view or preserves your zoom and position on a matching card.
+- Relationship path now shows shared parents even when one person is also the other’s parent.
+- GEDCOM import now collects notes and relationship types from all occurrences of a disproven family link.
+- Reopening an imported project no longer recreates a disproven family link from separate links to each parent.
+- Atlas now blocks operations on projects missing required lists and stops saves that could erase attachments from damaged storage.
+- A new tree logo appears in the menu and About section, and the Licenses button moves below the version number when space is limited.
 <!-- /jpml-release-en -->
 
 Family Atlas stores projects on your device. You can edit, browse and export a tree offline. To switch from Czech to English, open **Nastavení → Jazyk** and choose **English**. On narrow screens or with larger text, the **Language** and **Theme** menus appear below their labels when space is limited.
 
+The tree logo appears above the menu, in **Settings → About** and on the **Licenses** screen. Its color adapts to the background. Open **About** to check the version or select **Licenses** to view third-party licenses. When space is limited, **Licenses** appears below the version number. On Android, the app icon also supports themed icons on compatible devices.
+
 ![The complete tree of the fictional Novotný family in Family Atlas](assets/en/tree.png)
 
 *The sample project shows all 17 people. Choose **By surname** to follow just the Novotný family name.*
+
+If you edit a record while the surname filter is active, the view adjusts to keep all matching people visible if they previously fit on screen. If you have zoomed in, the tree keeps the card you were reading in place at the same zoom level as long as it still matches the filter.
 
 ### Download and run
 
@@ -66,9 +70,13 @@ With at least two people in the project, open **Tree options → Link a family**
 
 *Choose **Person branch** to focus on one person and their relatives. For Anežka Králová, 11 of the 17 people remain in view. To see how two people are connected, open a profile, select **Relationship path** and choose the other person.*
 
+If one person is the other’s parent and they also share a parent, **Relationship path** shows both relationships. This can happen through adoption.
+
 Already have a tree in another app? Choose **Projects → Import GEDCOM or GEDZIP**, select the file and review the import summary before confirming.
 
-If a GEDCOM file marks a child's link to a family as disproven, Family Atlas warns you and leaves that link out of the tree, even if it appears elsewhere in the file. After importing, open **Research log** and look for **Disproven family link** to review the people involved and any notes about the link.
+If a GEDCOM file marks a child's link to a family as disproven, Family Atlas warns you and leaves that link out of the tree, even if it appears elsewhere in the file. If the child also has separate links to each parent, Atlas keeps those links separate when you reopen the project so the disproven family link is not recreated.
+
+After importing, open **Research log** and look for **Disproven family link**. You can review the people involved, the recorded relationship types and notes from all occurrences of the link, even when only one occurrence marks it as disproven.
 
 If you see **Could not read the entire file.** during import or when adding an attachment, select a complete copy of the file and try again.
 
@@ -96,6 +104,8 @@ GEDCOM and GEDZIP exports preserve explicit confirmation of a marriage alongside
 
 Choose a destination outside the Atlas database for exported files. If a save fails because storage is full, free up space and try again.
 
+Atlas cannot open or back up a project, or restore a backup, if a required list of people, families, sources, citations, research log entries or attachments is missing. It also stops a save if duplicate attachment records in damaged storage could cause files to be lost. If you encounter either problem, use **Projects → Restore from backup** to restore a complete, undamaged backup as a separate project.
+
 | Goal | What to choose in Projects |
 | --- | --- |
 | Move a complete project, including the research log and attachments | Select **Back up current project**. Copy the `.atlas` file to the other device and choose **Restore from backup**. This creates a separate copy. Changes do not sync automatically between devices. |
@@ -111,21 +121,25 @@ Choose a destination outside the Atlas database for exported files. If a save fa
 Začněte jednou rodinnou fotografií. Ke každému, koho na ní poznáte, přidejte jméno a propojte příbuzné v rodokmenu. Když později najdete zápis v matrice, můžete k němu připojit citaci a do badatelského deníku si poznamenat, co zbývá ověřit.
 
 <!-- jpml-release-cs -->
-### Co je nového ve verzi 1.15.2
+### Co je nového ve verzi 1.15.3
 
-- Na telefonech s Androidem má rodokmen více místa a filtry, nástroje pro práci s příbuzenskými vazbami i export do PDF najdete v nabídce Možnosti rodokmenu.
-- Při zobrazení nebo skrytí klávesnice v režimu na šířku se nyní zachová hledaný text.
-- Při importu GEDCOM se vyvrácené rodinné vazby nyní vynechají z rodokmenu a zapíšou do badatelského deníku k ověření.
-- Export do GEDCOM a GEDZIP nyní zachová potvrzení sňatku i při uvedeném datu a zvládne také prameny bez názvu a události bez místa.
-- Při přidání sourozence se nyní zachová původní adoptivní rodina i v případě, že jména rodičů nejsou známá.
-- Aplikace nyní odmítne neúplně načtené soubory ještě před importem projektu nebo uložením přílohy.
+- Po úpravě rodokmenu filtrovaného podle příjmení Atlas zachová přehled všech výsledků nebo přiblížení a polohu karty, která stále odpovídá filtru.
+- Příbuzenská cesta nyní zobrazí společné rodiče i tehdy, když je jedna osoba zároveň rodičem druhé.
+- Při importu GEDCOM se nyní shromáždí poznámky a typy vztahů ze všech výskytů vyvrácené vazby na rodinu.
+- Po opětovném otevření importovaného projektu už Atlas ze samostatných vazeb na jednotlivé rodiče nevytvoří vyvrácenou vazbu na rodinu.
+- Atlas nyní zabrání otevření, zálohování a obnově projektů s chybějícími povinnými seznamy a zastaví ukládání, které by mohlo smazat přílohy z poškozeného úložiště.
+- V nabídce a části O aplikaci se zobrazuje nové logo stromu a při nedostatku místa se tlačítko Licence přesune pod číslo verze.
 <!-- /jpml-release-cs -->
 
 Rodinný atlas ukládá projekty do zařízení. Rodokmen můžete upravovat, procházet i exportovat bez internetu. Jazyk rozhraní přepnete v **Nastavení → Jazyk**. Na úzké obrazovce nebo při zvětšeném písmu se nabídky **Jazyk** a **Vzhled** při nedostatku místa zobrazí pod svými popisky.
 
+Logo stromu najdete nad nabídkou, v části **Nastavení → O aplikaci** a na obrazovce **Licence**. Jeho barva se přizpůsobuje pozadí. V části **O aplikaci** si můžete ověřit číslo verze a tlačítkem **Licence** zobrazit licence součástí třetích stran. Při nedostatku místa se tlačítko **Licence** zobrazí pod číslem verze. Na podporovaných zařízeních s Androidem se ikona aplikace může přizpůsobit také barevnému motivu systému.
+
 ![Rodinný atlas s celým rodokmenem fiktivní rodiny Novotných](assets/cs/tree.png)
 
 *V ukázkovém projektu uvidíte všech 17 osob. Pomocí volby **Podle příjmení** můžete sledovat třeba jen Novotné.*
+
+Pokud jste před úpravou záznamu viděli všechny osoby odpovídající filtru příjmení, Atlas upraví zobrazení tak, aby se i po změně všechny výsledky vešly na obrazovku. Pokud jste si rodokmen přiblížili, zachová se přiblížení i poloha právě prohlížené karty, pokud nadále odpovídá filtru.
 
 ### Stažení a spuštění
 
@@ -168,9 +182,13 @@ Pokud máte v projektu alespoň dvě osoby, můžete je spojit přes **Možnosti
 
 *Volba **Větev osoby** zúží strom na příbuzné vybrané osoby. U Anežky Králové zůstane v záběru 11 ze 17 lidí. Na kartě osoby zvolte **Příbuzenská cesta** a vyberte druhého člověka. Atlas ukáže, jak jsou propojeni.*
 
+Pokud je jedna osoba rodičem druhé a zároveň mají společného rodiče, **Příbuzenská cesta** zobrazí oba vztahy. Taková situace může nastat například při adopci.
+
 Máte už rodokmen v jiném programu? V části **Projekty → Importovat GEDCOM nebo GEDZIP** vyberte soubor a před potvrzením zkontrolujte přehled načtených údajů.
 
-Pokud je v souboru GEDCOM vazba dítěte na rodinu označena jako vyvrácená, Atlas vás upozorní a vazbu do rodokmenu nezařadí, ani když se v souboru objeví opakovaně. Po importu otevřete **Badatelský deník** a vyhledejte zápis **Vyvrácená vazba na rodinu**. Najdete v něm dotčené osoby a případné poznámky k vazbě.
+Pokud je v souboru GEDCOM vazba dítěte na rodinu označena jako vyvrácená, Atlas vás upozorní a vazbu do rodokmenu nezařadí, ani když se v souboru objeví opakovaně. Pokud má dítě zároveň samostatnou vazbu na každého z rodičů, Atlas tyto vazby ponechá oddělené i při opětovném otevření projektu, aby se vyvrácená vazba na rodinu znovu nevytvořila.
+
+Po importu otevřete **Badatelský deník** a vyhledejte zápis **Vyvrácená vazba na rodinu**. Najdete v něm dotčené osoby, zaznamenané typy vztahu a poznámky ze všech výskytů vazby, i když byla jako vyvrácená označena jen u jednoho z nich.
 
 Pokud se při importu nebo přidávání přílohy zobrazí hlášení **Soubor nelze celý přečíst.**, vyberte úplnou kopii souboru a zkuste to znovu.
 
@@ -197,6 +215,8 @@ Na kartě první osoby přejděte k části **Fotografie a dokumenty → Nahrát
 Při exportu do GEDCOM a GEDZIP se spolu s datem sňatku zachová i výslovné potvrzení, že se sňatek uskutečnil. Platí to i pro slovně zapsané datum. Exportovat můžete také prameny bez názvu a události bez uvedeného místa.
 
 Exportované soubory ukládejte mimo databázi Atlasu. Pokud se uložení nezdaří kvůli nedostatku místa, uvolněte místo v úložišti a zkuste to znovu.
+
+Pokud chybí povinný seznam osob, rodin, pramenů, citací, zápisů v deníku nebo příloh, Atlas projekt neotevře ani nezazálohuje a takovou zálohu neobnoví. Ukládání zastaví také tehdy, když by kvůli duplicitním záznamům příloh v poškozeném úložišti mohlo dojít ke ztrátě souborů. V obou případech můžete přes **Projekty → Obnovit ze zálohy** obnovit úplnou a nepoškozenou zálohu jako samostatný projekt.
 
 | Co chcete udělat | Co zvolit v části Projekty |
 | --- | --- |

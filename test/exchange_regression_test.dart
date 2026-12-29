@@ -6,6 +6,76 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   for (final version in ['5.5.1', '7.0']) {
+    test('GEDCOM $version does not rebuild a disproven union on open', () {
+      final result = readExchange(
+        utf8.encode('''0 HEAD
+1 GEDC
+2 VERS $version
+0 @A@ INDI
+1 NAME Anna
+0 @B@ INDI
+1 NAME Boris
+0 @C@ INDI
+1 NAME Cyril
+1 FAMC @F@
+2 PEDI BIRTH
+2 NOTE Původní domněnka
+1 FAMC @F@
+2 STAT DISPROVEN
+2 NOTE Vyvráceno v matrice
+1 FAMC @P@
+2 PEDI ADOPTED
+1 FAMC @Q@
+2 PEDI ADOPTED
+0 @D@ INDI
+1 NAME Dana
+0 @P@ FAM
+1 HUSB @B@
+1 CHIL @C@
+1 CHIL @D@
+0 @F@ FAM
+1 HUSB @B@
+1 WIFE @A@
+1 MARR Y
+1 CHIL @C@
+0 @Q@ FAM
+1 WIFE @A@
+1 CHIL @C@
+1 CHIL @D@
+0 TRLR'''),
+        'sample.ged',
+      );
+      expect(result.warnings.keys.single, contains('DISPROVEN'));
+      final note = result.atlas.journal.single['note'];
+      expect(note, contains('PEDI · birth'));
+      expect(note, contains('Původní domněnka'));
+      expect(note, contains('Vyvráceno v matrice'));
+      void check(Atlas atlas) {
+        atlas.reconcileParentLinks();
+        final c = atlas.people.values.singleWhere((p) => p.name == 'Cyril');
+        final d = atlas.people.values.singleWhere((p) => p.name == 'Dana');
+        final union = atlas.families.singleWhere((f) => f.hasMarriage);
+        expect(union.children, {d.id: 'unknown'});
+        final links = atlas.families.where((f) => f.children.containsKey(c.id));
+        expect(
+          links.map((f) => atlas.people[f.parents.single]!.name),
+          unorderedEquals(['Anna', 'Boris']),
+        );
+        for (final f in links) {
+          expect(f.children, {c.id: 'adopted'});
+        }
+      }
+
+      final opened = Atlas.read(result.atlas.toJson());
+      check(opened);
+      final data = writeGed(
+        opened,
+        v7: version == '7.0',
+        bytes: (_) => throw StateError('No media'),
+      );
+      check(readExchange(data, 'copy.ged').atlas);
+    });
+
     test('GEDCOM $version excludes disproven links even with CHIL', () {
       final result = readExchange(
         utf8.encode('''0 HEAD

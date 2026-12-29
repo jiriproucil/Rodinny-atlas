@@ -117,6 +117,23 @@ void main() {
     expect(find.textContaining('Sourozenci'), findsOneWidget);
   });
 
+  testWidgets('Shared parents also appear alongside a direct parental link', (
+    t,
+  ) async {
+    final data = example()
+      ..families.addAll([
+        Family('mother', ['a'], children: {'b': 'birth', 'c': 'adopted'}),
+        Family('parent', ['b'], children: {'c': 'birth'}),
+      ]);
+    await show(t, data);
+    await tap(t, find.byTooltip('Příbuzenská cesta'));
+    for (final id in ['b', 'c']) {
+      await tap(t, find.text(data.people[id]!.pickerLabel));
+    }
+    expect(find.textContaining('Dítě · biologický vztah'), findsOneWidget);
+    expect(find.text('Sourozenci · společní rodiče: a'), findsOneWidget);
+  });
+
   testWidgets('Cancel or explicitly approve a new sibling/parent overlap', (
     t,
   ) async {

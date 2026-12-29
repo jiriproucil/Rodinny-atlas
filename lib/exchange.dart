@@ -506,7 +506,6 @@ Transfer readExchange(
   }
 
   final pedigrees = <String, Map<String, String>>{};
-  final conflictingPedigrees = <(String, String)>{};
   final disproven = <String, Map<String, Set<String>>>{};
   for (final n in roots.where((e) => e.key == 'INDI')) {
     n.used = true;
@@ -545,34 +544,42 @@ Transfer readExchange(
     }
     p.media.addAll(objects(n));
     atlas.people[p.id] = p;
+    // A repeated link can carry the notes and pedigree on one occurrence
+    // and the disproof on another. Keep the whole record for review.
+    final childLinks = <_Tag, List<_Tag>>{};
     for (final f in n.all('FAMC')) {
-      final kinds = [
-        for (final tag in f.all('PEDI')) tag.text().trim().toLowerCase(),
-      ];
       final family = resolve(f, 'FAM');
-      if (family == null) continue;
-      for (final stat in f.all('STAT')) {
-        if (stat.text().trim().toUpperCase() != 'DISPROVEN') {
+      if (family != null) (childLinks[family] ??= []).add(f);
+    }
+    for (final entry in childLinks.entries) {
+      final family = entry.key, links = entry.value;
+      final kinds = [
+        for (final link in links)
+          for (final tag in link.all('PEDI')) tag.text().trim().toLowerCase(),
+      ];
+      var rejected = false;
+      for (final stat in links.expand((f) => f.all('STAT'))) {
+        if (stat.text().trim().toUpperCase() == 'DISPROVEN') {
+          rejected = true;
+        } else {
           stat.used = false; // Keep reporting unsupported statuses.
-          continue;
         }
-        final excluded = disproven[family.id] ??= {};
-        final evidence = excluded[p.id] ??= {};
-        if (kinds.isNotEmpty) evidence.add('PEDI · ${kinds.join(' / ')}');
-        final note = notes(f);
-        if (note.isNotEmpty) evidence.add(note);
       }
-      if (disproven[family.id]?.containsKey(p.id) == true) continue;
+      if (rejected) {
+        final excluded = disproven[family.id] ??= {};
+        excluded[p.id] = {
+          if (kinds.isNotEmpty) 'PEDI · ${kinds.join(' / ')}',
+          ...links.map(notes).where((note) => note.isNotEmpty),
+        };
+        continue;
+      }
       final members = pedigrees[family.id] ??= {};
-      members[p.id] ??= 'unknown';
-      final key = (family.id, p.id);
-      if (conflictingPedigrees.contains(key)) continue;
+      members[p.id] = 'unknown';
       // Repeated PEDI fields can disagree within a single FAMC link too.
       for (final kind in kinds) {
         if (kind.isEmpty || kind == 'unknown') continue;
         final old = members[p.id]!;
         if (old != 'unknown' && old != kind) {
-          conflictingPedigrees.add(key);
           members[p.id] = 'unknown';
           out.warn('FAMC/PEDI · ${p.id} → ${family.id} · $old / $kind');
           break;
@@ -592,6 +599,7 @@ Transfer readExchange(
       }
     }
   }
+  final rejectedCouples = <(String, String, String)>[];
   for (final n in roots.where((e) => e.key == 'FAM')) {
     n.used = true;
     final famId = n.id.isEmpty ? newId() : n.id;
@@ -714,6 +722,11 @@ Transfer readExchange(
       });
       continue;
     }
+    if (excluded != null && ids.length == 2) {
+      for (final child in excluded.keys) {
+        rejectedCouples.add((child, ids.first, ids.last));
+      }
+    }
     final family = Family(
       famId,
       ids,
@@ -725,6 +738,9 @@ Transfer readExchange(
       separateParentage: n.one('_ATLAS_SEPARATE') == 'Y',
     );
     if (excluded == null || !family.emptyLink) atlas.families.add(family);
+  }
+  if (rejectedCouples.isNotEmpty) {
+    _keepParentLinksSeparate(atlas, rejectedCouples);
   }
   // Files in the research library may have no person or citation yet.
   for (final n in roots.where(
@@ -750,6 +766,45 @@ Transfer readExchange(
   atlas.validate();
   if (atlas.hasAncestryCycle()) out.warn('Cyklus předků / Ancestry cycle');
   return out;
+}
+
+// On open, Atlas can infer membership of a couple's family from two
+// single-parent links. Keep those links independent if the file explicitly
+// rules out this particular union. Other children can still be reconciled.
+void _keepParentLinksSeparate(
+  Atlas atlas,
+  List<(String, String, String)> rejectedCouples,
+) {
+  final singles = <(String, String), List<Family>>{};
+  for (final f in atlas.families) {
+    if (f.parents.length != 1 || f.hasMarriage || f.separateParentage) continue;
+    for (final child in f.children.keys) {
+      (singles[(child, f.parents.single)] ??= []).add(f);
+    }
+  }
+  final separate = <Family, Set<String>>{};
+  for (final (child, a, b) in rejectedCouples) {
+    final left = singles[(child, a)], right = singles[(child, b)];
+    if (left == null || right == null) continue;
+    for (final f in left.followedBy(right)) {
+      (separate[f] ??= {}).add(child);
+    }
+  }
+  for (final entry in separate.entries) {
+    final f = entry.key;
+    if (entry.value.length == f.children.length) {
+      f.separateParentage = true;
+    } else {
+      atlas.families.add(
+        Family(
+          newId(),
+          [f.parents.single],
+          children: {for (final id in entry.value) id: f.children.remove(id)!},
+          separateParentage: true,
+        ),
+      );
+    }
+  }
 }
 
 Transfer _strom(Json j, String file) {
