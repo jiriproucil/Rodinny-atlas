@@ -20,6 +20,7 @@ import 'agent_prompt.dart';
 import 'assistant.dart';
 import 'attachment_viewer.dart';
 import 'exchange.dart';
+import 'feature_guide.dart';
 import 'forms.dart';
 import 'model.dart';
 import 'person_style.dart';

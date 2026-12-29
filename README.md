@@ -9,19 +9,20 @@
 Start with a family photograph. Name the people you recognize and connect them in a family tree. When you find an entry in a parish register, add a citation and use the research log to keep track of questions you still need to answer.
 
 <!-- jpml-release-en -->
-### What's new in 1.15.3
+### What's new in 1.15.4
 
-- After you edit a tree filtered by surname, Atlas keeps all results in view or preserves your zoom and position on a matching card.
-- Relationship path now shows shared parents even when one person is also the other’s parent.
-- GEDCOM import now collects notes and relationship types from all occurrences of a disproven family link.
-- Reopening an imported project no longer recreates a disproven family link from separate links to each parent.
-- Atlas now blocks operations on projects missing required lists and stops saves that could erase attachments from damaged storage.
-- A new tree logo appears in the menu and About section, and the Licenses button moves below the version number when space is limited.
+- The new Feature guide in Settings explains how to use Family Atlas in eight chapters, even offline or without an open project.
+- You can search all guide chapters using several words in any order, with or without accents.
+- The guide displays chapters in a sidebar on wide screens and lets you expand them individually on narrow screens.
 <!-- /jpml-release-en -->
 
 Family Atlas stores projects on your device. You can edit, browse and export a tree offline. To switch from Czech to English, open **Nastavení → Jazyk** and choose **English**. On narrow screens or with larger text, the **Language** and **Theme** menus appear below their labels when space is limited.
 
 The tree logo appears above the menu, in **Settings → About** and on the **Licenses** screen. Its color adapts to the background. Open **About** to check the version or select **Licenses** to view third-party licenses. When space is limited, **Licenses** appears below the version number. On Android, the app icon also supports themed icons on compatible devices.
+
+For step-by-step instructions, open **Settings → About → Feature guide**. The guide is available in English and Czech, even offline or without an open project. Its eight chapters cover everything from creating your first tree to backing up a project. On a wide screen, select a chapter on the left. On a narrow screen, tap a chapter to expand it.
+
+Use **Search the guide** to find topics across all chapters. Press **Ctrl+F** on Windows or **Cmd+F** on macOS to focus the search field and select any existing query. You can enter several words in any order and omit accents. Try “backup” or “surname”. Choose **Clear search** to return to the chapters you were reading. Use the arrow at the top left to return to **Settings**.
 
 ![The complete tree of the fictional Novotný family in Family Atlas](assets/en/tree.png)
 
@@ -121,19 +122,20 @@ Atlas cannot open or back up a project, or restore a backup, if a required list 
 Začněte jednou rodinnou fotografií. Ke každému, koho na ní poznáte, přidejte jméno a propojte příbuzné v rodokmenu. Když později najdete zápis v matrice, můžete k němu připojit citaci a do badatelského deníku si poznamenat, co zbývá ověřit.
 
 <!-- jpml-release-cs -->
-### Co je nového ve verzi 1.15.3
+### Co je nového ve verzi 1.15.4
 
-- Po úpravě rodokmenu filtrovaného podle příjmení Atlas zachová přehled všech výsledků nebo přiblížení a polohu karty, která stále odpovídá filtru.
-- Příbuzenská cesta nyní zobrazí společné rodiče i tehdy, když je jedna osoba zároveň rodičem druhé.
-- Při importu GEDCOM se nyní shromáždí poznámky a typy vztahů ze všech výskytů vyvrácené vazby na rodinu.
-- Po opětovném otevření importovaného projektu už Atlas ze samostatných vazeb na jednotlivé rodiče nevytvoří vyvrácenou vazbu na rodinu.
-- Atlas nyní zabrání otevření, zálohování a obnově projektů s chybějícími povinnými seznamy a zastaví ukládání, které by mohlo smazat přílohy z poškozeného úložiště.
-- V nabídce a části O aplikaci se zobrazuje nové logo stromu a při nedostatku místa se tlačítko Licence přesune pod číslo verze.
+- Nová nápověda Popis funkcí v Nastavení vysvětluje práci s Atlasem v osmi kapitolách a funguje i bez internetu nebo otevřeného projektu.
+- Ve všech kapitolách nápovědy můžete hledat podle více slov v libovolném pořadí i bez diakritiky.
+- Na široké obrazovce má nápověda seznam kapitol vlevo, na úzké obrazovce můžete jednotlivé kapitoly rozbalovat.
 <!-- /jpml-release-cs -->
 
 Rodinný atlas ukládá projekty do zařízení. Rodokmen můžete upravovat, procházet i exportovat bez internetu. Jazyk rozhraní přepnete v **Nastavení → Jazyk**. Na úzké obrazovce nebo při zvětšeném písmu se nabídky **Jazyk** a **Vzhled** při nedostatku místa zobrazí pod svými popisky.
 
 Logo stromu najdete nad nabídkou, v části **Nastavení → O aplikaci** a na obrazovce **Licence**. Jeho barva se přizpůsobuje pozadí. V části **O aplikaci** si můžete ověřit číslo verze a tlačítkem **Licence** zobrazit licence součástí třetích stran. Při nedostatku místa se tlačítko **Licence** zobrazí pod číslem verze. Na podporovaných zařízeních s Androidem se ikona aplikace může přizpůsobit také barevnému motivu systému.
+
+Podrobné postupy najdete v části **Nastavení → O aplikaci → Popis funkcí**. Nápověda je dostupná česky i anglicky a funguje i bez internetu nebo otevřeného projektu. V osmi kapitolách vás provede od založení prvního rodokmenu až po zálohování projektu. Na široké obrazovce vyberte kapitolu v seznamu vlevo. Na úzké obrazovce ji rozbalte klepnutím na její název.
+
+V poli **Hledat v nápovědě** můžete prohledávat všechny kapitoly najednou. Klávesovou zkratkou **Ctrl+F** ve Windows nebo **Cmd+F** na Macu přejdete do vyhledávacího pole a označíte dosavadní dotaz. Můžete zadat více slov v libovolném pořadí i bez diakritiky. Zkuste třeba „zaloha“ nebo „prijmeni“. Volbou **Vymazat hledání** se vrátíte k rozečteným kapitolám. Šipkou vlevo nahoře se vrátíte do **Nastavení**.
 
 ![Rodinný atlas s celým rodokmenem fiktivní rodiny Novotných](assets/cs/tree.png)
 

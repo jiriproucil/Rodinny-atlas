@@ -1493,6 +1493,13 @@ extension _Library on _HomeState {
         );
       },
     ),
+    command(
+      Icons.auto_stories_outlined,
+      t('Popis funkcí', 'Feature guide'),
+      () => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => FeatureGuide(en: widget.en)),
+      ),
+    ),
     ListTile(
       title: Text(t('Autor', 'Author')),
       subtitle: const SelectableText(appAuthor),

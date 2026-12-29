@@ -12,7 +12,7 @@ const occurrenceEventTypes = {
   'EMIG',
   'IMMI',
 };
-const appVersion = '1.15.3';
+const appVersion = '1.15.4';
 const appAuthor = 'jiriproucil <j.proucil@gmail.com>';
 
 // For descriptive events such as occupation, N can be ordinary text.
