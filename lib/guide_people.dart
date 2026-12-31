@@ -14,6 +14,24 @@ const _peopleTopics = <_Topic>[
     'Choose Add person, enter at least a given name or surname and select Save. If Possible duplicate appears, confirm a separate entry only if this is a different person. The profile shows personal details, family members and life events. Choose Edit to add a birth surname or record a family story in Note or memory.',
   ),
   _Topic(
+    'Procházení rodiny na kartě osoby',
+    'Browsing relatives in a profile',
+    'Karta se otevře přes rodokmen nebo seznam osob. V části Rodina vyberte jméno příbuzného a otevře se jeho karta. Šipkou Zpět se vrátíte o jednu kartu. Z první karty se vrátíte na původní místo v rodokmenu nebo seznamu. Křížkem zavřete všechny otevřené karty najednou. Události se řadí podle známých dat. Narození bez data je na začátku. Další nedatované životní události najdete před úmrtím a pohřbem.\n\nČást Fotografie a dokumenty se na široké kartě zobrazí pod kratším ze dvou sloupců. Na úzké kartě ji najdete dole.',
+    'The profile opens over your chart or the list of people. In Family, select a relative to view their profile. Use Back to return one profile at a time. From the first profile, Back returns to your place in the chart or list. Close returns there directly. Events follow their recorded dates. An undated birth appears first. Other undated life events appear before death and burial.\n\nOn a wide profile, Photos and documents appears below the shorter column. On a narrow profile, scroll to the bottom to find it.',
+  ),
+  _Topic(
+    'Portrét na kartě osoby',
+    'Profile photo',
+    'Klepněte na iniciály s fotoaparátem. Zvolte Nahrát fotografii nebo vyberte obrázek z karty či z Pramenů. Na telefonu můžete také zvolit Vyfotit. Posuvníkem obrázek přibližte, přetažením umístěte obličej doprostřed kruhu a zvolte Uložit. Vybraný výřez se zobrazí i nad jménem ve stromu. Původní snímek zůstane celý. Ze stejné skupinové fotografie můžete pro každého člena rodiny vybrat jiný výřez. Klepnutím na portrét můžete výřez upravit nebo zvolit Zobrazit iniciály. Fotografie přitom zůstane na kartě.\n\nPřed otevřením projektu ve verzi 1.15.4 nebo starší si ve verzi 2.0.0 uložte úplnou zálohu .atlas. Při uložení ve starší verzi se ztratí výběr portrétů a jejich výřezy. Původní fotografie zůstanou v přílohách.',
+    'Select the initials with the camera symbol. Choose Upload photo or select an image from the profile or Sources. On a phone, you can also choose Take a photo. Use the slider to zoom, drag the face into the circle and select Save. The same crop appears above the name in the tree. The original image stays intact. Each relative can have a different crop of the same family photo. Select the portrait to adjust the crop or choose Show initials. The photo stays on the profile.\n\nBefore opening this project in version 1.15.4 or earlier, save a full .atlas backup in version 2.0.0. Saving in an older version clears portrait selections and crops. The original photos remain attached.',
+  ),
+  _Topic(
+    'Citace a přílohy životní události',
+    'Life event citations and attachments',
+    'Knížka u události ukazuje počet citací, sponka počet souborů z těchto citací a jejich pramenů. Klepnutím na příslušnou ikonu rozbalíte nebo sbalíte jen daný seznam. Oba můžete mít otevřené současně. Klepnutím na název souboru otevřete fotografii, PDF nebo jiný doklad. Šipkami můžete procházet přílohy této události. Označení Soubor celého pramene znamená, že doklad patří například k celé matrice. Samotné přiřazení souboru osobě ho k události nepřipojí.',
+    'The book beside an event shows the number of citations. The paperclip counts the files from those citations and their sources. Select either icon to show or hide its list. Both lists can be open at once. Select a filename to open a photo, PDF or other document. Use the arrows to browse this event’s attachments. A Source file belongs to the whole source, such as a register. Files linked only to the person stay in Photos and documents.',
+  ),
+  _Topic(
     'Kopírování karty a zadání pro AI',
     'Copying a card or a prompt for AI',
     'Volba Kopírovat kartu uloží údaje do systémové schránky ve formátu JSON. Přes Kopírovat pro AI a následně Zkopírovat přidáte i zadání pro zpracování dokladu. Atlas nic neodesílá, ale ve schránce mohou být citlivé poznámky, údaje o příbuzných, prameny a názvy příloh. Než zadání vložíte do místního chatu a přidáte doklad, zvažte, které údaje chcete sdílet.',
@@ -52,8 +70,8 @@ const _peopleTopics = <_Topic>[
   _Topic(
     'Přidání příbuzného z karty',
     'Adding a relative from a profile',
-    'Na kartě můžete zvolit Přidat rodiče, Přidat partnera nebo Přidat dítě. Například na kartě matky zvolte Přidat dítě a vyhledejte syna. Pokud ještě nemá vlastní kartu, zvolte Založit novou osobu. U vazby mezi rodičem a dítětem vyberte biologický vztah, osvojení, pěstounství nebo jiný vztah.',
-    'On a profile, you can choose Add parent, Add partner or Add child. For example, open the mother’s profile, choose Add child and look up her son. If he has no profile yet, choose Create a person. For a parent and child, select biological, adoptive, foster or other.',
+    'V části Rodina najdete zleva doprava ikony Propojit rodinu, Příbuzenská cesta, Přidat rodiče, Přidat partnera, Přidat sourozence a Přidat dítě. Název ikony zobrazíte najetím myší nebo podržením na telefonu.\n\nKlepněte na ikonu s pluskem a vyberte osobu z rodokmenu nebo zvolte Založit novou osobu. U vazby mezi rodičem a dítětem vyberte biologický vztah, osvojení, pěstounství nebo jiný vztah. U nového sourozence zvolte Převzít rodiče sourozenců pouze tehdy, když máte společné rodiče doložené.',
+    'From left to right, the icons in Family are Link a family, Relationship path, Add parent, Add partner, Add sibling and Add child. Hover over an icon or long press it on a phone to see its name.\n\nSelect a plus icon, then choose a person in your tree or select Create a person. For a parent and child, select biological, adoptive, foster or other. When creating a sibling, select Use siblings’ parents only if you have evidence that they share the listed parents.',
   ),
   _Topic(
     'Propojení více dětí s rodiči',

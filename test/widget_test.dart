@@ -199,35 +199,51 @@ void main() {
       expect(find.text('Podrobnosti a úpravy vazeb'), findsNothing);
       await tap(find.byTooltip('Zavřít'));
       await open('Eva');
-      final heading = tester.getTopLeft(find.text('Rodina')).dy;
-      expect(find.byType(ActionChip), findsNWidgets(5));
-      for (final action in tester.widgetList<ActionChip>(
-        find.byType(ActionChip),
-      )) {
-        expect(
-          tester.getBottomLeft(find.byWidget(action)).dy,
-          lessThan(heading),
-        );
+      final panel = find.byKey(const ValueKey('person-profile'));
+      Finder inside(Finder item) => find.descendant(of: panel, matching: item);
+      final heading = tester.getTopLeft(inside(find.text('Rodina'))).dy;
+      final rolesStart = tester.getTopLeft(inside(find.text('Rodiče'))).dy;
+      for (final label in const [
+        'Přidat rodiče',
+        'Přidat partnera',
+        'Přidat dítě',
+        'Přidat sourozence',
+        'Propojit rodinu',
+        'Příbuzenská cesta',
+      ]) {
+        final action = inside(find.byTooltip(label));
+        expect(action, findsOneWidget);
+        final bounds = tester.getRect(action);
+        expect(bounds.center.dy, greaterThan(heading));
+        expect(bounds.bottom, lessThan(rolesStart));
       }
       var previous = heading;
       for (final entry in {
-        'Rodiče': 'Jan\nLea',
-        'Partner / partnerka': 'Petr',
-        'Sourozenci': 'Ida\nEmil',
-        'Děti': 'Ivo',
+        'Rodiče': ['Jan', 'Lea'],
+        'Partner / partnerka': ['Petr'],
+        'Sourozenci': ['Ida', 'Emil'],
+        'Děti': ['Ivo'],
       }.entries) {
-        final label = find.text(entry.key);
-        final y = tester.getTopLeft(label).dy;
+        final y = tester.getTopLeft(inside(find.text(entry.key))).dy;
         expect(y, greaterThan(previous));
         previous = y;
-        final row = find.ancestor(of: label, matching: find.byType(Row)).first;
-        expect(
-          find.descendant(of: row, matching: find.text(entry.value)),
-          findsOneWidget,
-        );
+        for (final name in entry.value) {
+          final relative = inside(
+            find.byKey(ValueKey('relative-${entry.key}-$name')),
+          );
+          expect(
+            find.descendant(of: relative, matching: find.text(name)),
+            findsOneWidget,
+          );
+        }
       }
       await tap(find.text('Podrobnosti a úpravy vazeb'));
       expect(find.byTooltip('Upravit vazbu'), findsNWidgets(2));
+      await tap(inside(find.text('Jan')));
+      expect(inside(find.text('Lea')), findsOneWidget);
+      await tap(inside(find.byTooltip('Zpět')));
+      expect(inside(find.byTooltip('Upravit vazbu')), findsNWidgets(2));
+      expect(inside(find.text('Ivo')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -281,8 +297,12 @@ void main() {
           await tap(find.text('Propojit tyto osoby'));
           await tap(find.textContaining('Jsou sourozenci'));
         } else {
-          if (compact) await tap(find.byTooltip('Možnosti rodokmenu'));
-          await tap(find.text('Propojit rodinu'));
+          if (compact) {
+            await tap(find.byTooltip('Možnosti rodokmenu'));
+            await tap(find.text('Propojit rodinu'));
+          } else {
+            await tap(find.byTooltip('Propojit rodinu'));
+          }
         }
         await tap(find.text('Rodič'));
         await pick('Anna');
@@ -498,14 +518,14 @@ void main() {
       expect(find.text(appVersion), findsOneWidget);
       await tester.ensureVisible(find.text(appVersion));
       await tester.pumpAndSettle();
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is SelectableText &&
-              w.data == 'jiriproucil <j.proucil@gmail.com>',
-        ),
-        findsOneWidget,
+      expect(appAuthor, 'jiriproucil <j.proucil@gmail.com>');
+      final author = find.byWidgetPredicate(
+        (w) =>
+            w is SelectableText &&
+            w.data == 'Jiří Proučil <j.proucil@gmail.com>',
       );
+      expect(find.text('Autor'), findsOneWidget);
+      expect(author, findsOneWidget);
       Scrollable.of(tester.element(find.text(appVersion))).position.jumpTo(0);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Čeština'));
@@ -513,6 +533,8 @@ void main() {
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
       expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('Author'), findsOneWidget);
+      expect(author, findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -630,7 +652,7 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // 3. FamilyLinkDialog child search preserves typed text across ListView scroll
-      await tester.tap(find.text('Propojit rodinu'));
+      await tester.tap(find.byTooltip('Propojit rodinu'));
       await tester.pumpAndSettle();
       final childSearch = find.widgetWithText(TextField, 'Hledat dítě');
       await tester.enterText(childSearch, 'Eva');
@@ -669,14 +691,24 @@ void main() {
       expect(vault.open(healthyId).people['p4']!.birth!['citations'], isEmpty);
 
       // Delete CHR event
-      final deleteEventButtons = find.byTooltip('Odstranit událost');
-      await tester.ensureVisible(deleteEventButtons.last);
+      final christening = demoTransfer.atlas.people['p4']!.events.last;
+      expect(christening['type'], 'CHR');
+      final deleteChristening = find.descendant(
+        of: find.byKey(ValueKey("profile-event-${christening['id']}")),
+        matching: find.byTooltip('Odstranit událost'),
+      );
+      expect(
+        tester.getTopLeft(find.text('Křest · 1877')).dy,
+        lessThan(tester.getTopLeft(find.text('Povolání · Kovář · 1902')).dy),
+      );
+      await tester.ensureVisible(deleteChristening);
       await tester.pumpAndSettle();
-      await tester.tap(deleteEventButtons.last);
+      await tester.tap(deleteChristening);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Odstranit'));
       await tester.pumpAndSettle();
       expect(find.text('Křest · 1877'), findsNothing);
+      expect(find.text('Úmrtí · 1954'), findsOneWidget);
 
       // Remove attachment from person
       final removeMedia = find.byTooltip('Odebrat z karty osoby');

@@ -117,7 +117,9 @@ void main() {
   testWidgets('Back restores the camera even when the branch title wraps', (
     t,
   ) async {
-    final tree = await showTree(t, demonstration(false), const Size(860, 710));
+    final atlas = demonstration(false);
+    atlas.people['p4']!.given = 'Anna Marie Terezie Karolína Magdalena Josefa';
+    final tree = await showTree(t, atlas, const Size(860, 710));
     tree.move(1.7, const Offset(350, 240));
     await t.pumpAndSettle();
     final before = tree.camera.value.clone();

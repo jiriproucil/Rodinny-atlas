@@ -3,23 +3,6 @@ part of 'tree.dart';
 // A row can span roughly one generation. A parent-child link starts a new
 // row even when both births fall in that interval.
 const _generationYears = 28;
-final _yearDigits = RegExp(r'(?<!\d)\d{3,4}(?!\d)');
-final _clockTime = RegExp(
-  r'\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s*[+-](?:0\d|1[0-4]):?[0-5]\d(?!\d))?',
-);
-
-int? _dateYear(String? date, String? phrase) {
-  for (final text in [date, phrase].nonNulls) {
-    // Neither fractional seconds nor UTC offsets are a second year.
-    final value = text.contains(':') ? text.replaceAll(_clockTime, ' ') : text;
-    final years = _yearDigits.allMatches(value).take(2).iterator;
-    if (!years.moveNext()) continue;
-    final first = int.parse(years.current.group(0)!);
-    if (!years.moveNext()) return first;
-    return (first + int.parse(years.current.group(0)!)) ~/ 2;
-  }
-  return null;
-}
 
 int? _birthYear(Person person) {
   int? baptism;
@@ -27,11 +10,11 @@ int? _birthYear(Person person) {
     if (isNegatedEvent(e)) continue;
     switch (e['type']) {
       case 'BIRT':
-        final year = _dateYear(e['date'], e['datePhrase']);
+        final year = approximateYear(e['date'], e['datePhrase']);
         if (year != null) return year;
       case 'CHR':
       case 'BAPM':
-        baptism ??= _dateYear(e['date'], e['datePhrase']);
+        baptism ??= approximateYear(e['date'], e['datePhrase']);
     }
   }
   return baptism;
@@ -75,7 +58,7 @@ Map<String, int> _timelineRows(
   final years = <String, int>{}, fallback = <String, int>{};
   final marriages = <String, List<int>>{};
   for (final f in atlas.families) {
-    final year = _dateYear(f.date, f.datePhrase);
+    final year = approximateYear(f.date, f.datePhrase);
     if (year == null) continue;
     for (final p in f.parents) {
       (marriages[p] ??= []).add(year - _generationYears);
@@ -87,7 +70,7 @@ Map<String, int> _timelineRows(
       if (birthYears[id] case final year?) births.add(year);
       unions.addAll(marriages[id] ?? const []);
       for (final e in atlas.people[id]!.events.where(Person.recordsDeath)) {
-        if (_dateYear(e['date'], e['datePhrase']) case final year?) {
+        if (approximateYear(e['date'], e['datePhrase']) case final year?) {
           deaths.add(year - 65);
         }
       }

@@ -85,7 +85,7 @@ void main() {
         Family('first', ['Anna'], date: '1970', children: {'Erik': 'birth'}),
       );
     final id = await show(t, a);
-    await tap(t, find.text('Propojit rodinu'));
+    await tap(t, find.byTooltip('Propojit rodinu'));
     await tap(t, find.text('Rodič'));
     await tap(t, find.text(a.people['Anna']!.pickerLabel));
     expect(find.textContaining('1970'), findsNothing);

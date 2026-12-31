@@ -12,6 +12,13 @@ Color personAccent(String sex, ColorScheme scheme) {
   };
 }
 
+String personSexLabel(String sex, Tr t) => switch (sex) {
+  'F' => t('Žena', 'Female'),
+  'M' => t('Muž', 'Male'),
+  'X' => t('Jiné', 'Other'),
+  _ => t('Pohlaví neuvedeno', 'Sex unspecified'),
+};
+
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar(this.person, this.t, {this.radius, this.text, super.key});
 
@@ -24,14 +31,8 @@ class PersonAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final accent = personAccent(person.sex, scheme);
-    final label = switch (person.sex) {
-      'F' => t('Žena', 'Female'),
-      'M' => t('Muž', 'Male'),
-      'X' => t('Jiné', 'Other'),
-      _ => t('Pohlaví neuvedeno', 'Sex unspecified'),
-    };
     return Semantics(
-      label: label,
+      label: personSexLabel(person.sex, t),
       child: CircleAvatar(
         radius: radius,
         backgroundColor: Color.alphaBlend(

@@ -65,7 +65,7 @@ void main() {
     final a = family(['Anna', 'Boris', 'Dana']);
     a.families.add(Family('solo', ['Anna'], children: {'Dana': 'birth'}));
     final id = await show(t, a);
-    await tap(t, find.text('Propojit rodinu'));
+    await tap(t, find.byTooltip('Propojit rodinu'));
     await tap(t, find.text('Rodič'));
     await tap(t, find.text(a.people['Anna']!.pickerLabel));
     await tap(t, find.text('Partner / partnerka'));
@@ -90,7 +90,7 @@ void main() {
       final id = await show(t, a);
       await tap(t, find.text('Osoby').first);
       await tap(t, find.text('Boris'));
-      await tap(t, find.text('Přidat dítě'));
+      await tap(t, find.byTooltip('Přidat dítě'));
       await tap(t, find.text(a.people['Dana']!.pickerLabel));
       await tap(t, find.text('Anna + Boris'));
       await tap(t, find.text('biologický vztah'));
@@ -128,7 +128,7 @@ void main() {
     final id = await show(t, a);
     await tap(t, find.text('Osoby').first);
     await tap(t, find.text('Dana'));
-    await tap(t, find.text('Přidat partnera'));
+    await tap(t, find.byTooltip('Přidat partnera'));
     await tap(t, find.text(a.people['Anna']!.pickerLabel));
     expect(vault.open(id).familyWithParents({'Dana', 'Anna'}), isNull);
   });

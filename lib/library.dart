@@ -237,6 +237,7 @@ extension _Library on _HomeState {
     required ValueChanged<String> onSearch,
     required String addLabel,
     required VoidCallback add,
+    bool scan = false,
   }) => Padding(
     padding: shortDialog(context)
         ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
@@ -262,6 +263,22 @@ extension _Library on _HomeState {
             ),
           ),
           const SizedBox(width: 10),
+          if (scan && !compactSearch) ...[
+            if (bounds.maxWidth >= 770 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 16)
+              FilledButton.tonalIcon(
+                onPressed: () => guard(readRecord),
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: Text(scanLabel),
+              )
+            else
+              IconButton.filledTonal(
+                tooltip: scanLabel,
+                onPressed: () => guard(readRecord),
+                icon: const Icon(Icons.document_scanner_outlined),
+              ),
+            const SizedBox(width: 6),
+          ],
           if (bounds.maxWidth >= 540)
             FilledButton.icon(
               onPressed: add,
@@ -324,6 +341,7 @@ extension _Library on _HomeState {
               onSearch: (v) => redraw(() => catalogueQuery = v),
               addLabel: t('Přidat pramen', 'Add source'),
               add: () => guard(sourceForm),
+              scan: true,
             ),
             Expanded(
               child: matches.isEmpty
@@ -1265,14 +1283,203 @@ extension _Library on _HomeState {
   static const secret = FlutterSecureStorage(
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
   );
-  String get model => vault.pref('gemini.model') ?? 'gemini-flash-latest';
-  Future<Gemini?> connector() async {
-    final key = await secret.read(key: 'atlas.gemini');
-    if (key == null || key.isEmpty) {
-      message(t('Nejdříve vložte vlastní klíč.', 'Enter your API key first.'));
+  AiProvider get provider =>
+      AiProvider.values
+          .where((p) => p.name == vault.pref('ai.provider'))
+          .firstOrNull ??
+      AiProvider.gemini;
+  String get model =>
+      vault.pref('${provider.name}.model') ?? provider.defaultModel;
+  String get baseUrl => provider == AiProvider.custom
+      ? vault.pref('custom.base') ?? ''
+      : provider.url;
+  String aiLabel(AiProvider p) => p == AiProvider.custom
+      ? t(
+          'Vlastní server (OpenAI kompatibilní)',
+          'Custom server (OpenAI compatible)',
+        )
+      : p.label;
+  String get scanLabel =>
+      t('Přečíst doklad pomocí AI', 'Read a document with AI');
+
+  Future<void> selectProvider() async {
+    final id = await choose(context, t, t('Poskytovatel AI', 'AI provider'), {
+      for (final p in AiProvider.values) p.name: aiLabel(p),
+    });
+    if (id == null || !mounted) return;
+    vault.setPref('ai.provider', id);
+    redraw(() {});
+    if (provider == AiProvider.custom && baseUrl.isEmpty) await editModel();
+  }
+
+  Future<void> editModel() async {
+    final p = provider, custom = p == AiProvider.custom;
+    final r = await editForm(
+      context,
+      t,
+      aiLabel(p),
+      [
+        if (custom)
+          Field(
+            'base',
+            t('Základní adresa API', 'API base URL'),
+            initial: baseUrl,
+            required: true,
+          ),
+        Field(
+          'model',
+          t('Název modelu', 'Model name'),
+          initial: model,
+          required: true,
+        ),
+      ],
+      description: custom
+          ? t(
+              'Zadejte důvěryhodnou adresu HTTPS včetně cesty API, např. https://server.cz/v1. Pro místní server lze použít i http://localhost:11434/v1. Atlas připojí /chat/completions. Podpora obrázků a PDF záleží na serveru i modelu. Po změně adresy se klíč nepřenáší.',
+              'Enter a trusted HTTPS base URL including the API path, such as https://example.org/v1. Local servers may use http://localhost:11434/v1. Atlas appends /chat/completions. Image and PDF support depends on the server and model. A different address uses a separate key.',
+            )
+          : t(
+              'Pro čtení dokladů vyberte model s podporou obrázků nebo PDF.',
+              'Use a model with image or PDF support to read documents.',
+            ),
+      validate: (values) {
+        if (custom && aiBaseUrl(values['base']!) == null) {
+          return t(
+            'Zkontrolujte adresu API bez přihlašovacích údajů a parametrů.',
+            'Check the base URL. Omit credentials and query parameters.',
+          );
+        }
+        if (!validAiModel(p, values['model']!)) {
+          return t('Zkontrolujte identifikátor modelu.', 'Check the model ID.');
+        }
+        return null;
+      },
+    );
+    if (r == null || !mounted) return;
+    if (custom) vault.setPref('custom.base', aiBaseUrl(r['base']!)!);
+    vault.setPref('${p.name}.model', r['model']!);
+    redraw(() {});
+  }
+
+  Future<void> editKey({bool remove = false}) async {
+    final p = provider, base = baseUrl;
+    if (p == AiProvider.custom && aiBaseUrl(base) == null) {
+      await editModel();
+      return;
+    }
+    final title = p == AiProvider.custom ? base : p.label;
+    final slot = p.keySlot(base);
+    if (remove) {
+      if (!await confirm(
+        context,
+        t,
+        t('Odebrat klíč?', 'Remove key?'),
+        title,
+        action: t('Odebrat', 'Remove'),
+      )) {
+        return;
+      }
+      await secret.delete(key: slot);
+      message(t('Klíč odebrán', 'Key removed'));
+      return;
+    }
+    final r = await editForm(
+      context,
+      t,
+      title,
+      [Field('key', 'API key', required: true, secret: true)],
+      validate: (v) => RegExp(r'[^\x21-\x7e]').hasMatch(v['key']!)
+          ? t('Zkontrolujte formát klíče.', 'Check the key format.')
+          : null,
+      description: t(
+        'Klíč patří pouze k tomuto poskytovateli. Uloží se do chráněného úložiště zařízení.',
+        'This key is specific to this provider and is saved in secure storage on this device.',
+      ),
+    );
+    if (r == null) return;
+    await secret.write(key: slot, value: r['key']);
+    message(
+      t('Klíč uložen do chráněného úložiště', 'Key saved to secure storage'),
+    );
+  }
+
+  Future<AtlasAssistant?> connector() async {
+    final p = provider, base = baseUrl, selected = model;
+    if (!validAiModel(p, selected) || aiBaseUrl(base) == null) {
+      await editModel();
       return null;
     }
-    return Gemini(key, model);
+    final key = await secret.read(key: p.keySlot(base)) ?? '';
+    if (key.isEmpty && p != AiProvider.custom) {
+      if (!mounted) return null;
+      if (await confirm(
+            context,
+            t,
+            t('Nastavte si AI', 'Set up AI'),
+            t(
+              'Pro ${p.label} potřebujete vlastní API klíč. V Nastavení můžete také vybrat jiného poskytovatele a model.',
+              'You need your own API key for ${p.label}. You can also select a different provider and model in Settings.',
+            ),
+            action: t('Nastavení', 'Settings'),
+          ) &&
+          mounted) {
+        view(6);
+      }
+      return null;
+    }
+    return AtlasAssistant(p, key, selected, base: base);
+  }
+
+  String assistantError(Object error) {
+    if (error is FormatException) return error.message;
+    if (error is TimeoutException) {
+      return t(
+        'Čas pro odpověď vypršel. Zkuste to znovu s menším dokladem.',
+        'The request timed out. Try again with a smaller document.',
+      );
+    }
+    if (error is HttpException) {
+      final reason = switch (error.message.split(' ').last) {
+        '401' || '403' => t(
+          'Zkontrolujte API klíč a přístup k modelu.',
+          'Check your API key and model access.',
+        ),
+        '404' => t(
+          'Ověřte adresu API a název modelu.',
+          'Check the API address and model name.',
+        ),
+        '429' => t(
+          'Poskytovatel hlásí vyčerpaný limit.',
+          'The provider reports a rate or usage limit.',
+        ),
+        '400' || '413' || '422' => t(
+          'Ověřte model, podporu formátu a velikost vstupu.',
+          'Check the model, format support and input size.',
+        ),
+        _ => t(
+          'Ověřte připojení a dostupnost služby.',
+          'Check your connection and service availability.',
+        ),
+      };
+      return '${error.message} · $reason';
+    }
+    return t(
+      'Odpověď se nepodařilo zpracovat.',
+      'Could not process the response.',
+    );
+  }
+
+  Future<void> testAssistant() async {
+    final ai = await connector();
+    if (ai == null) return;
+    try {
+      await ai.test();
+      message(
+        '${t('Připojení ověřeno', 'Connection confirmed')} · ${ai.model}',
+      );
+    } catch (error) {
+      message(assistantError(error));
+    }
   }
 
   Future<void> translate() async {
@@ -1301,16 +1508,19 @@ extension _Library on _HomeState {
     if (!await confirm(
       context,
       t,
-      t(
-        'Odeslat tento text do Google Gemini?',
-        'Send this text to Google Gemini?',
-      ),
-      'Google Gemini · ${ai.model}\n\n${r['text']}',
+      t('Odeslat vybraný text?', 'Send selected text?'),
+      '${ai.label} · ${ai.model}\n\n${r['text']}',
       action: t('Odeslat', 'Send'),
     )) {
       return;
     }
-    final result = await ai.translate(r['text']!, english);
+    final String result;
+    try {
+      result = await ai.translate(r['text']!, english);
+    } catch (error) {
+      message(assistantError(error));
+      return;
+    }
     if (!mounted) return;
     await editForm(
       context,
@@ -1387,122 +1597,131 @@ extension _Library on _HomeState {
   );
 
   Widget settingsPage() => pageList([
-    section(t('Prostředí', 'Appearance')),
-    _settingChoice(
-      Icons.language,
-      t('Jazyk', 'Language'),
-      'locale',
-      widget.en ? 'en' : 'cs',
-      const {'cs': 'Čeština', 'en': 'English'},
-    ),
-    _settingChoice(
-      Icons.contrast,
-      t('Vzhled', 'Theme'),
-      'theme',
-      widget.theme,
-      {
-        'system': t('Podle systému', 'System'),
-        'light': t('Světlý', 'Light'),
-        'dark': t('Tmavý', 'Dark'),
-      },
-    ),
-    section(t('Volitelná asistence', 'Optional assistant')),
-    ListTile(
-      leading: const Icon(Icons.auto_awesome_outlined),
-      title: const Text('Google Gemini'),
-      subtitle: Text(
-        t(
-          'Pracuje pouze s textem, který vyberete a potvrdíte.',
-          'Uses only the text you select and confirm.',
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        section(t('Prostředí', 'Appearance')),
+        _settingChoice(
+          Icons.language,
+          t('Jazyk', 'Language'),
+          'locale',
+          widget.en ? 'en' : 'cs',
+          const {'cs': 'Čeština', 'en': 'English'},
         ),
-      ),
-    ),
-    command(Icons.tune, t('Vybrat model', 'Choose model'), () async {
-      final r = await editForm(context, t, 'Google Gemini', [
-        Field(
-          'model',
-          t('Název modelu', 'Model name'),
-          initial: model,
-          required: true,
+        _settingChoice(
+          Icons.contrast,
+          t('Vzhled', 'Theme'),
+          'theme',
+          widget.theme,
+          {
+            'system': t('Podle systému', 'System'),
+            'light': t('Světlý', 'Light'),
+            'dark': t('Tmavý', 'Dark'),
+          },
         ),
-      ]);
-      if (r != null) {
-        vault.setPref('gemini.model', r['model']!);
-        redraw(() {});
-      }
-    }, subtitle: model),
-    command(
-      Icons.key,
-      t('Vložit nebo změnit API klíč', 'Set or replace API key'),
-      () async {
-        final r = await editForm(context, t, 'Google Gemini', [
-          Field('key', 'API key', required: true, secret: true),
-        ]);
-        if (r != null) {
-          await secret.write(key: 'atlas.gemini', value: r['key']);
-          message(
-            t(
-              'Klíč uložen do chráněného úložiště',
-              'Key saved to secure storage',
-            ),
-          );
-        }
-      },
-    ),
-    command(Icons.link, t('Otestovat připojení', 'Test connection'), () async {
-      final ai = await connector();
-      if (ai != null) {
-        await ai.test();
-        message(t('Připojení ověřeno', 'Connection confirmed'));
-      }
-    }),
-    command(Icons.key_off, t('Odebrat klíč', 'Remove key'), () async {
-      await secret.delete(key: 'atlas.gemini');
-      message(t('Klíč odebrán', 'Key removed'));
-    }),
-    command(
-      Icons.translate,
-      t('Přeložit vybraný zápis', 'Translate selected record'),
-      translate,
-    ),
-    section(t('O aplikaci', 'About')),
-    LayoutBuilder(
-      builder: (context, bounds) {
-        final name = t('Rodinný atlas', 'Family Atlas');
-        final stacked =
-            bounds.maxWidth < 110 + MediaQuery.textScalerOf(context).scale(220);
-        final licenses = TextButton(
-          onPressed: () => showLicensePage(
-            context: context,
-            applicationName: name,
-            applicationVersion: appVersion,
-            applicationIcon: const _AtlasLogo(88),
-          ),
-          child: Text(t('Licence', 'Licenses')),
-        );
-        return ListTile(
-          leading: const _AtlasLogo(48),
-          title: Text(name),
-          subtitle: stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [const Text(appVersion), licenses],
+        section(t('Volitelná asistence', 'Optional assistant')),
+        command(
+          Icons.auto_awesome_outlined,
+          t('Poskytovatel AI', 'AI provider'),
+          selectProvider,
+          subtitle: aiLabel(provider),
+        ),
+        command(
+          Icons.tune,
+          t('Vybrat model', 'Choose model'),
+          editModel,
+          subtitle: [
+            if (provider == AiProvider.custom && baseUrl.isNotEmpty) baseUrl,
+            model.isEmpty
+                ? t(
+                    'Zadejte adresu API a název modelu',
+                    'Enter the API base URL and model name',
+                  )
+                : model,
+          ].join(' · '),
+        ),
+        command(
+          Icons.key,
+          t('Vložit nebo změnit API klíč', 'Set or replace API key'),
+          editKey,
+          subtitle: provider == AiProvider.custom
+              ? t(
+                  'Volitelné, pokud server nevyžaduje klíč.',
+                  'Optional for servers that do not require a key.',
                 )
-              : const Text(appVersion),
-          trailing: stacked ? null : licenses,
-        );
-      },
-    ),
-    command(
-      Icons.auto_stories_outlined,
-      t('Popis funkcí', 'Feature guide'),
-      () => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => FeatureGuide(en: widget.en)),
-      ),
-    ),
-    ListTile(
-      title: Text(t('Autor', 'Author')),
-      subtitle: const SelectableText(appAuthor),
+              : t(
+                  'Každá služba má vlastní klíč. Použití API může být zpoplatněné.',
+                  'Each provider uses its own key. API usage may incur charges.',
+                ),
+        ),
+        command(
+          Icons.link,
+          t('Otestovat připojení', 'Test connection'),
+          testAssistant,
+        ),
+        command(
+          Icons.key_off,
+          t('Odebrat klíč', 'Remove key'),
+          () => editKey(remove: true),
+        ),
+        if (vault.current != null)
+          command(
+            Icons.document_scanner_outlined,
+            scanLabel,
+            readRecord,
+            subtitle: t(
+              'Po potvrzení se odešle jen vybraný doklad. Osoby se porovnají s rodokmenem v zařízení.',
+              'Only the confirmed document is sent. People are matched against your tree on this device.',
+            ),
+          ),
+        command(
+          Icons.translate,
+          t('Přeložit vybraný zápis', 'Translate selected record'),
+          translate,
+        ),
+        section(t('O aplikaci', 'About')),
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final name = t('Rodinný atlas', 'Family Atlas');
+            final stacked =
+                bounds.maxWidth <
+                110 + MediaQuery.textScalerOf(context).scale(220);
+            final licenses = TextButton(
+              onPressed: () => showLicensePage(
+                context: context,
+                applicationName: name,
+                applicationVersion: appVersion,
+                applicationIcon: const _AtlasLogo(88),
+              ),
+              child: Text(t('Licence', 'Licenses')),
+            );
+            return ListTile(
+              leading: const _AtlasLogo(48),
+              title: Text(name),
+              subtitle: stacked
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [const Text(appVersion), licenses],
+                    )
+                  : const Text(appVersion),
+              trailing: stacked ? null : licenses,
+            );
+          },
+        ),
+        command(
+          Icons.auto_stories_outlined,
+          t('Popis funkcí', 'Feature guide'),
+          () => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => FeatureGuide(en: widget.en)),
+          ),
+        ),
+        ListTile(
+          title: Text(t('Autor', 'Author')),
+          subtitle: SelectableText(
+            appAuthor.replaceFirst('jiriproucil', 'Jiří Proučil'),
+          ),
+        ),
+      ],
     ),
   ]);
 }

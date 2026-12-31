@@ -125,9 +125,9 @@ void main() {
     expect(tester.takeException(), isNull);
     final tree = tester.state<TreeViewState>(find.byType(TreeView));
     expect(tree.frame.height, greaterThan(110));
-    await tester.ensureVisible(find.text('Link a family'));
+    await tester.ensureVisible(find.text('Dim deceased'));
     await tester.pumpAndSettle();
-    expect(find.text('Link a family').hitTestable(), findsOneWidget);
+    expect(find.text('Dim deceased').hitTestable(), findsOneWidget);
   });
 
   testWidgets(

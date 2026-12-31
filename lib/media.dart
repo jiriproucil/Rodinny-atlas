@@ -133,23 +133,44 @@ extension _Media on _HomeState {
     return bytes;
   }
 
-  Future<Transfer?> pickAttachment({bool camera = false}) async {
+  Future<Transfer?> pickAttachment({
+    bool camera = false,
+    bool imageOnly = false,
+    bool recordOnly = false,
+  }) async {
     final Uint8List bytes;
     final String name;
     if (camera) {
       final photo = await ImagePicker().pickImage(source: ImageSource.camera);
       if (photo == null) return null;
+      if (recordOnly && await photo.length() > maxRecordBytes) {
+        throw FormatException(recordSizeError);
+      }
       bytes = await photo.readAsBytes();
       name = photo.name;
     } else {
       // Android already caches a copy. Reading the path in Dart avoids
       // allocating another full copy in the picker and its platform channel.
       final picked = await FilePicker.platform.pickFiles(
-        withData: !Platform.isAndroid,
+        type: imageOnly
+            ? FileType.image
+            : recordOnly
+            ? FileType.custom
+            : FileType.any,
+        allowedExtensions: recordOnly
+            ? ['jpg', 'jpeg', 'png', 'webp', 'pdf']
+            : null,
+        withData: !Platform.isAndroid && !recordOnly,
       );
       if (picked == null) return null;
       final item = picked.files.single;
       try {
+        if (recordOnly &&
+            (item.size > maxRecordBytes ||
+                (item.path != null &&
+                    await File(item.path!).length() > maxRecordBytes))) {
+          throw FormatException(recordSizeError);
+        }
         bytes = await _readPickedFile(item);
       } finally {
         final path = item.path;
@@ -250,6 +271,7 @@ extension _Media on _HomeState {
               onSearch: (v) => redraw(() => query = v),
               addLabel: t('Přidat soubor', 'Add file'),
               add: () => guard(attach),
+              scan: true,
             ),
             if (data.media.isNotEmpty && !compactSearch)
               Align(
@@ -399,6 +421,8 @@ extension _Media on _HomeState {
             PopupMenuButton<String>(
               tooltip: t('Možnosti souboru', 'File options'),
               itemBuilder: (_) => [
+                if (_scanFileName(name))
+                  PopupMenuItem(value: 'scan', child: Text(scanLabel)),
                 PopupMenuItem(
                   value: 'save',
                   child: Text(t('Uložit kopii', 'Save a copy')),
@@ -409,6 +433,10 @@ extension _Media on _HomeState {
                 ),
               ],
               onSelected: (action) => run(() async {
+                if (action == 'scan') {
+                  await readRecord(fileId: id);
+                  return;
+                }
                 if (action == 'save') {
                   await saveBytes(safeName(name), vault.bytes(m['hash']));
                   return;

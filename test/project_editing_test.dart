@@ -274,7 +274,7 @@ void main() {
     await start(t);
     await tap(t, find.text('Osoby').first);
     await tap(t, find.text('Alena'));
-    await tap(t, find.text('Přidat dítě'));
+    await tap(t, find.byTooltip('Přidat dítě'));
     await tap(t, find.text('＋ Založit novou osobu'));
     await tap(t, find.textContaining('Alena + Boris · 1990'));
     await tap(t, find.text('biologický vztah'));
@@ -460,7 +460,7 @@ void main() {
       await tap(t, find.text('Rodokmen').first);
       final tree = t.state<TreeViewState>(find.byType(TreeView));
       expect(tree.history, isEmpty);
-      await tap(t, find.text('Celý rodokmen'));
+      await tap(t, find.text('Celý strom'));
       expect(tree.history, isEmpty);
 
       await tap(t, find.text('Přidat osobu'));
@@ -504,7 +504,7 @@ void main() {
       await tap(t, find.byTooltip('Nabídka'));
       await tap(t, find.text('Osoby'));
       await tap(t, find.text('Kateřina Bílá'));
-      await tap(t, find.text('Přidat partnera'));
+      await tap(t, find.byTooltip('Přidat partnera'));
       await t.enterText(find.widgetWithText(TextField, 'Hledat'), 'Antonin ');
       await t.pumpAndSettle();
       await tap(t, find.textContaining('Antonín Vacek'));

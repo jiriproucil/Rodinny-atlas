@@ -433,46 +433,51 @@ class Vault {
   }
 
   void _write(Database db, Atlas data, Map<String, Uint8List> blobs) {
-    db.execute('BEGIN IMMEDIATE');
+    db.execute('PRAGMA busy_timeout = 1500');
     try {
-      for (final b in blobs.entries) {
-        if (sha256.convert(b.value).toString() != b.key) {
-          throw const FormatException('Invalid media digest');
+      db.execute('BEGIN IMMEDIATE');
+      try {
+        for (final b in blobs.entries) {
+          if (sha256.convert(b.value).toString() != b.key) {
+            throw const FormatException('Invalid media digest');
+          }
+          db.execute(
+            'INSERT INTO media(hash,data) VALUES(?,?) '
+            'ON CONFLICT(hash) DO UPDATE SET data=excluded.data WHERE data IS NOT excluded.data',
+            [b.key, b.value],
+          );
         }
         db.execute(
-          'INSERT INTO media(hash,data) VALUES(?,?) '
-          'ON CONFLICT(hash) DO UPDATE SET data=excluded.data WHERE data IS NOT excluded.data',
-          [b.key, b.value],
+          'UPDATE project SET body=?,title=?,revision=revision+1 WHERE id=1 AND revision=?',
+          [jsonEncode(data.toJson()), data.title, data.revision],
         );
-      }
-      db.execute(
-        'UPDATE project SET body=?,title=?,revision=revision+1 WHERE id=1 AND revision=?',
-        [jsonEncode(data.toJson()), data.title, data.revision],
-      );
-      if (db.updatedRows != 1) {
-        throw StaleProjectEdit();
-      }
-      final keep = data.allFiles.map((e) => e['hash']).toSet();
-      for (final row in db.select('SELECT hash FROM media')) {
-        if (!keep.remove(row['hash'])) {
-          db.execute('DELETE FROM media WHERE hash=?', [row['hash']]);
-          // A damaged table can have lost its unique key. A second row
-          // for a referenced hash would delete the first one as well.
-          if (db.updatedRows != 1) {
-            throw const FormatException(
-              'Poškozená tabulka příloh / Damaged attachment table',
-            );
+        if (db.updatedRows != 1) {
+          throw StaleProjectEdit();
+        }
+        final keep = data.allFiles.map((e) => e['hash']).toSet();
+        for (final row in db.select('SELECT hash FROM media')) {
+          if (!keep.remove(row['hash'])) {
+            db.execute('DELETE FROM media WHERE hash=?', [row['hash']]);
+            // A damaged table can have lost its unique key. A second row
+            // for a referenced hash would delete the first one as well.
+            if (db.updatedRows != 1) {
+              throw const FormatException(
+                'Poškozená tabulka příloh / Damaged attachment table',
+              );
+            }
           }
         }
+        if (keep.isNotEmpty) throw const FormatException('Missing media bytes');
+        db.execute('COMMIT');
+        data.revision++;
+      } catch (_) {
+        // SQLite can already have rolled back on disk full or an I/O error.
+        // A second rollback would hide the original reason the save failed.
+        if (!db.autocommit) db.execute('ROLLBACK');
+        rethrow;
       }
-      if (keep.isNotEmpty) throw const FormatException('Missing media bytes');
-      db.execute('COMMIT');
-      data.revision++;
-    } catch (_) {
-      // SQLite can already have rolled back on disk full or an I/O error.
-      // A second rollback would hide the original reason the save failed.
-      if (!db.autocommit) db.execute('ROLLBACK');
-      rethrow;
+    } finally {
+      db.execute('PRAGMA busy_timeout = 0');
     }
   }
 
@@ -494,15 +499,38 @@ class Vault {
     }
   }
 
-  Uint8List bytes(String hash) {
-    final db = active;
-    if (db == null) throw StaleProjectEdit();
+  static Uint8List? _verifiedBytes(Database db, String hash) {
     final blob = db.select('SELECT data FROM media WHERE hash=?', [
       hash,
     ]).singleOrNull?['data'];
-    if (blob is Uint8List && sha256.convert(blob).toString() == hash) {
-      return blob;
-    }
+    return blob is Uint8List && sha256.convert(blob).toString() == hash
+        ? blob
+        : null;
+  }
+
+  // Moving across a tree can reveal several large photos at once. Keep
+  // reading and checking the originals off the UI isolate.
+  Future<Uint8List> portraitBytes(String hash) {
+    final id = current;
+    if (id == null) throw StaleProjectEdit();
+    final filename = _file(id).path;
+    return Isolate.run(() {
+      final db = sqlite3.open(filename, mode: OpenMode.readOnly);
+      try {
+        db.execute('PRAGMA busy_timeout = 1500');
+        return _verifiedBytes(db, hash) ??
+            (throw const FormatException('Missing or damaged portrait'));
+      } finally {
+        db.close();
+      }
+    }, debugName: 'Atlas portrait');
+  }
+
+  Uint8List bytes(String hash) {
+    final db = active;
+    if (db == null) throw StaleProjectEdit();
+    final blob = _verifiedBytes(db, hash);
+    if (blob != null) return blob;
     final attachment = _load(db).allFiles
         .where((m) => m['hash'] == hash)
         .firstOrNull;

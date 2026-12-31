@@ -240,7 +240,7 @@ void main() {
         await tap(find.text('Zobrazit'));
         expect(tree.plan.points.keys, unorderedEquals(['a', 'b', 'd']));
         expect(faded('Petr Novák'), findsOneWidget);
-        await tap(find.text('Celý rodokmen'));
+        await tap(find.text('Celý strom'));
         expect(tree.plan.points.length, 5);
         await tap(find.text('Ztlumit zemřelé'));
         expect(faded('Jan Novák'), findsNothing);

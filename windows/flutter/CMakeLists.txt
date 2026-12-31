@@ -96,6 +96,9 @@ add_custom_command(
     ${PHONY_OUTPUT}
   COMMAND ${CMAKE_COMMAND} -E env
     ${FLUTTER_TOOL_ENVIRONMENT}
+    # Incremental Windows builds can reuse a font subset from an older UI.
+    # Bundle all Material icons, including those used only by certain events.
+    "TREE_SHAKE_ICONS=false"
     "${FLUTTER_ROOT}/packages/flutter_tools/bin/tool_backend.bat"
       ${FLUTTER_TARGET_PLATFORM} $<CONFIG>
   VERBATIM

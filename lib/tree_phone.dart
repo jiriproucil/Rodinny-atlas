@@ -30,7 +30,7 @@ extension _PhoneTree on TreeViewState {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.data.title,
+                      _phoneTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -109,25 +109,43 @@ extension _PhoneTree on TreeViewState {
 
         final views = Column(
           children: [
+            _viewButtons(sheet: sheet),
+            if (_ancestorsOnly)
+              item(
+                Icons.person_search_outlined,
+                t('Výchozí osoba', 'Starting person'),
+                actions.search,
+                selected: true,
+              ),
             item(
               Icons.account_tree_outlined,
-              t('Celý rodokmen', 'Whole tree'),
+              t('Celý strom', 'Whole tree'),
               () {
                 if (_selection != null) whole();
               },
               selected: _selection == null,
             ),
-            item(
-              Icons.person_search_outlined,
-              t('Větev osoby', 'Person branch'),
-              actions.search,
-              selected: focus != null,
-            ),
+            if (!_ancestorsOnly)
+              item(
+                Icons.person_search_outlined,
+                t('Větev osoby', 'Person branch'),
+                actions.search,
+                selected: focus != null,
+              ),
             item(
               Icons.manage_search,
               t('Podle příjmení', 'By surname'),
               _filterSurname,
               selected: _surname != null,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: _lineButtons(sheet: sheet),
+              ),
             ),
             SwitchListTile(
               secondary: const Icon(Icons.tonality),

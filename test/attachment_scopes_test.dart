@@ -195,7 +195,7 @@ void main() {
         350,
         scrollable: find
             .descendant(
-              of: find.byType(BottomSheet),
+              of: find.byKey(const ValueKey<String>('person-profile')),
               matching: find.byType(Scrollable),
             )
             .first,

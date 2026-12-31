@@ -39,7 +39,7 @@ Future<void> _tap(WidgetTester t, Finder f) async {
 }
 
 Future<void> _addParent(WidgetTester t, Atlas a) async {
-  await _tap(t, find.text('Přidat rodiče'));
+  await _tap(t, find.byTooltip('Přidat rodiče'));
   await _tap(t, find.text(a.people['Boris']!.pickerLabel));
   await _tap(t, find.text('Anna · 1900'));
   await _tap(t, find.text('biologický vztah'));

@@ -4,9 +4,18 @@ import 'package:flutter/foundation.dart'
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui'
+    as ui
+    show Image, ImmutableBuffer, TargetImageSize, instantiateImageCodecWithSize;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show
+        BoxHitTestResult,
+        ContainerBoxParentData,
+        ContainerRenderObjectMixin,
+        RenderBoxContainerDefaultsMixin;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -18,6 +27,10 @@ import 'package:path_provider/path_provider.dart';
 import 'agent_exchange.dart';
 import 'agent_prompt.dart';
 import 'assistant.dart';
+import 'record_analysis.dart';
+import 'record_extraction.dart';
+import 'record_matching.dart';
+import 'record_import.dart';
 import 'attachment_viewer.dart';
 import 'exchange.dart';
 import 'feature_guide.dart';
@@ -30,10 +43,14 @@ import 'store.dart';
 import 'tree.dart';
 import 'tree_pdf.dart';
 part 'people.dart';
+part 'person_profile.dart';
+part 'portrait.dart';
 part 'media.dart';
 part 'all_files.dart';
 part 'record_files.dart';
 part 'library.dart';
+part 'record_scan.dart';
+part 'record_review.dart';
 part 'family_link.dart';
 part 'new_person_family.dart';
 part 'edit_family_fields.dart';
@@ -703,6 +720,13 @@ class _HomeState extends State<Home> {
         'unknown': t('neurčeno', 'unspecified'),
       })[k] ??
       k;
+  static const _sidebarWidth = 212.0;
+  static bool _isPhone(BuildContext ctx) =>
+      Theme.of(ctx).platform == TargetPlatform.android &&
+      MediaQuery.sizeOf(ctx).shortestSide < 600;
+  static bool _hasSidebar(BuildContext ctx) =>
+      !_isPhone(ctx) && MediaQuery.sizeOf(ctx).width >= 830;
+
   Widget sidebar(bool drawer) {
     final forest = const Color(0xff1c392b);
     final height =
@@ -711,7 +735,7 @@ class _HomeState extends State<Home> {
         MediaQuery.paddingOf(context).vertical;
     final compact = height < 220 + MediaQuery.textScalerOf(context).scale(150);
     return Container(
-      width: 212,
+      width: _sidebarWidth,
       color: forest,
       child: SafeArea(
         child: Column(
@@ -817,20 +841,126 @@ class _HomeState extends State<Home> {
     );
   }
 
-  bool get androidPhone =>
-      Theme.of(context).platform == TargetPlatform.android &&
-      MediaQuery.sizeOf(context).shortestSide < 600;
+  bool get androidPhone => _isPhone(context);
 
   @override
   Widget build(BuildContext context) {
     warnAboutSettings();
     final size = MediaQuery.sizeOf(context);
-    final wide = !androidPhone && size.width >= 830;
+    final wide = _hasSidebar(context);
     final phoneTree =
         androidPhone &&
         tab == 0 &&
         vault.current != null &&
         data.people.isNotEmpty;
+    void linkFromTree() => guard(() => linkFamily(treeKey.currentState?.focus));
+    final treeHeader =
+        tab == 0 &&
+        !phoneTree &&
+        vault.current != null &&
+        data.people.isNotEmpty &&
+        size.width >= 600;
+    Widget pageHeader(Widget? selection) => Container(
+      color: Theme.of(context).colorScheme.surface,
+      padding: EdgeInsets.symmetric(
+        horizontal: wide ? 24 : 8,
+        vertical: wide ? 14 : 7,
+      ),
+      child: Row(
+        children: [
+          if (!wide)
+            IconButton(
+              tooltip: t('Nabídka', 'Menu'),
+              onPressed: () => scaffoldKey.currentState?.openDrawer(),
+              icon: const Icon(Icons.menu),
+            ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InkWell(
+                  onTap: () => view(_projectsTab),
+                  child: Text(
+                    data.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  pages[tab],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'AtlasSerif',
+                    fontWeight: FontWeight.w700,
+                    fontSize: wide ? 31 : 23,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (selection != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: size.width * .28),
+              child: selection,
+            ),
+          if (tab < 2 && vault.current != null) ...[
+            if (tab == 0 && data.people.isNotEmpty)
+              IconButton(
+                tooltip: t('Propojit rodinu', 'Link a family'),
+                onPressed: data.people.length < 2 ? null : linkFromTree,
+                icon: const Icon(Icons.family_restroom),
+              ),
+            if (tab == 0 && data.people.isNotEmpty)
+              IconButton(
+                tooltip: t(
+                  'Uložit celý rodokmen jako PDF',
+                  'Save whole tree as PDF',
+                ),
+                onPressed: exportingTreePdf ? null : () => guard(exportTreePdf),
+                icon: exportingTreePdf
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.picture_as_pdf_outlined),
+              ),
+            IconButton(
+              tooltip: t('Příbuzenská cesta', 'Relationship path'),
+              onPressed: data.people.length < 2
+                  ? null
+                  : () => guard(relatePath),
+              icon: const Icon(Icons.route_outlined),
+            ),
+            IconButton(
+              tooltip: t('Najít osobu', 'Find person'),
+              onPressed: data.people.isEmpty ? null : search,
+              icon: const Icon(Icons.search),
+            ),
+            const SizedBox(width: 6),
+            if (wide && (!treeHeader || size.width >= 1000))
+              FilledButton.icon(
+                onPressed: () => guard(addPerson),
+                icon: const Icon(Icons.add),
+                label: Text(t('Přidat osobu', 'Add person')),
+              )
+            else
+              IconButton.filled(
+                tooltip: t('Přidat osobu', 'Add person'),
+                onPressed: () => guard(addPerson),
+                icon: const Icon(Icons.person_add_alt),
+              ),
+          ],
+        ],
+      ),
+    );
+
     final body = vault.current == null && tab < _projectsTab
         ? Center(
             child: SingleChildScrollView(
@@ -863,6 +993,7 @@ class _HomeState extends State<Home> {
               child: TreeView(
                 key: treeKey,
                 data: data,
+                portraitBuilder: _treePortraitBuilder(),
                 en: widget.en,
                 phoneActions: phoneTree
                     ? (
@@ -896,8 +1027,8 @@ class _HomeState extends State<Home> {
                   }
                 }),
                 onNew: () => guard(addPerson),
-                onLinkFamily: () =>
-                    guard(() => linkFamily(treeKey.currentState?.focus)),
+                onLinkFamily: linkFromTree,
+                pageHeader: treeHeader ? pageHeader : null,
               ),
             ),
             1 => peopleList(),
@@ -931,113 +1062,10 @@ class _HomeState extends State<Home> {
                 Expanded(
                   child: Column(
                     children: [
-                      if (!compactSearch && !phoneTree)
-                        Container(
-                          color: Theme.of(context).colorScheme.surface,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: wide ? 24 : 8,
-                            vertical: wide ? 14 : 7,
-                          ),
-                          child: Row(
-                            children: [
-                              if (!wide)
-                                IconButton(
-                                  tooltip: t('Nabídka', 'Menu'),
-                                  onPressed: () =>
-                                      scaffoldKey.currentState?.openDrawer(),
-                                  icon: const Icon(Icons.menu),
-                                ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    InkWell(
-                                      onTap: () => view(_projectsTab),
-                                      child: Text(
-                                        data.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      pages[tab],
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontFamily: 'AtlasSerif',
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: wide ? 31 : 23,
-                                        height: 1.3,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (tab < 2 && vault.current != null) ...[
-                                if (tab == 0 && data.people.isNotEmpty)
-                                  IconButton(
-                                    tooltip: t(
-                                      'Uložit celý rodokmen jako PDF',
-                                      'Save whole tree as PDF',
-                                    ),
-                                    onPressed: exportingTreePdf
-                                        ? null
-                                        : () => guard(exportTreePdf),
-                                    icon: exportingTreePdf
-                                        ? const SizedBox.square(
-                                            dimension: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.picture_as_pdf_outlined,
-                                          ),
-                                  ),
-                                IconButton(
-                                  tooltip: t(
-                                    'Příbuzenská cesta',
-                                    'Relationship path',
-                                  ),
-                                  onPressed: data.people.length < 2
-                                      ? null
-                                      : () => guard(relatePath),
-                                  icon: const Icon(Icons.route_outlined),
-                                ),
-                                IconButton(
-                                  tooltip: t('Najít osobu', 'Find person'),
-                                  onPressed: data.people.isEmpty
-                                      ? null
-                                      : search,
-                                  icon: const Icon(Icons.search),
-                                ),
-                                const SizedBox(width: 6),
-                                if (wide)
-                                  FilledButton.icon(
-                                    onPressed: () => guard(addPerson),
-                                    icon: const Icon(Icons.add),
-                                    label: Text(
-                                      t('Přidat osobu', 'Add person'),
-                                    ),
-                                  )
-                                else
-                                  IconButton.filled(
-                                    tooltip: t('Přidat osobu', 'Add person'),
-                                    onPressed: () => guard(addPerson),
-                                    icon: const Icon(Icons.person_add_alt),
-                                  ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      if (!phoneTree) const Divider(height: 1),
+                      if (!treeHeader && !phoneTree) ...[
+                        if (!compactSearch) pageHeader(null),
+                        const Divider(height: 1),
+                      ],
                       Expanded(child: body),
                     ],
                   ),

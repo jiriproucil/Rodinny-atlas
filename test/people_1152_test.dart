@@ -102,7 +102,8 @@ void main() {
     await _tap(t, find.byTooltip('Nabídka'));
     await _tap(t, find.text('Osoby'));
     await _tap(t, find.widgetWithText(ListTile, 'Anna'));
-    expect(find.byType(BottomSheet), findsOneWidget);
+    final profile = find.byKey(const ValueKey<String>('person-profile'));
+    expect(profile, findsOneWidget);
     expect(find.byTooltip('Kopírovat kartu').hitTestable(), findsOneWidget);
     await _tap(t, find.byTooltip('Upravit'));
     await t.enterText(find.widgetWithText(TextFormField, 'Jméno'), 'Ana');
@@ -124,7 +125,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byTooltip('Kopírovat kartu').hitTestable(), findsOneWidget);
     await _tap(t, find.byTooltip('Zavřít'));
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(profile, findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(

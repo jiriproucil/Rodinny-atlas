@@ -257,7 +257,7 @@ Json _citation(Atlas atlas, dynamic input) {
 }
 
 // Parse only unambiguous forms. Free text and ranges need human review.
-({String year, int month, int? day})? _dateParts(String next) {
+({String year, int month, int? day})? calendarDateParts(String next) {
   const months = [
     'JAN',
     'FEB',
@@ -293,14 +293,14 @@ Json _citation(Atlas atlas, dynamic input) {
 }
 
 bool _refinesYear(String old, String next) =>
-    RegExp(r'^\d{4}$').hasMatch(old) && _dateParts(next)?.year == old;
+    RegExp(r'^\d{4}$').hasMatch(old) && calendarDateParts(next)?.year == old;
 
 bool _matchesPhrase(String phrase, String next) {
   if (phrase.isEmpty || phrase == next || _refinesYear(phrase, next)) {
     return true;
   }
-  final stated = _dateParts(phrase);
-  final proposed = _dateParts(next);
+  final stated = calendarDateParts(phrase);
+  final proposed = calendarDateParts(next);
   return stated != null &&
       proposed != null &&
       stated.year == proposed.year &&

@@ -54,7 +54,7 @@ void main() {
     final id = await show(t, a);
     await tap(t, find.text('Osoby').first);
     await tap(t, find.text('Dana'));
-    await tap(t, find.text('Přidat rodiče'));
+    await tap(t, find.byTooltip('Přidat rodiče'));
     await tap(t, find.text(a.people['Boris']!.pickerLabel));
     await tap(t, find.text('Samostatná rodičovská vazba'));
     await tap(t, find.text('biologický vztah'));
@@ -103,7 +103,7 @@ void main() {
   ) async {
     final a = base()..families.add(Family('pair', ['Anna', 'Boris']));
     final id = await show(t, a);
-    await tap(t, find.text('Propojit rodinu'));
+    await tap(t, find.byTooltip('Propojit rodinu'));
     await tap(t, find.text('Rodič'));
     await tap(t, find.text(a.people['Dana']!.pickerLabel));
     await tap(t, find.widgetWithText(CheckboxListTile, 'Anna'));

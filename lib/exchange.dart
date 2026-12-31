@@ -207,6 +207,20 @@ final _gedZipSuffix = RegExp(
 
 bool isGedZipName(String name) => _gedZipSuffix.hasMatch(name);
 
+PortraitCrop? _gedPortraitCrop(String? value) {
+  final fields = value
+      ?.trim()
+      .split(RegExp(r'\s+'))
+      .map(double.tryParse)
+      .toList();
+  if (fields case [double x, double y, double zoom]) {
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1 && zoom >= 1 && zoom <= 5) {
+      return (x: x, y: y, zoom: zoom);
+    }
+  }
+  return null;
+}
+
 Transfer readExchange(
   Uint8List input,
   String filename, {
@@ -330,7 +344,7 @@ Transfer readExchange(
   // Each FILE node belongs to a distinct multimedia record, even when two
   // records point to the same bytes. Transfer.attach deduplicates by SHA-256.
   final mediaCache = <_Tag, String>{};
-  List<String> objects(_Tag n, {bool standalone = false}) {
+  List<String> objects(_Tag n, {bool standalone = false, Person? person}) {
     final ids = <String>{};
     final links = standalone ? [n] : n.matching(const {'OBJE', '_ATLAS_MEDIA'});
     for (final link in links) {
@@ -399,6 +413,28 @@ Transfer readExchange(
         if (caption.isNotEmpty) atlas.media.last['caption'] = caption;
         mediaCache[f] = id;
         ids.add(id);
+      }
+      // The marker belongs to a person's link. A second person can share
+      // the same file without selecting it as their own portrait.
+      final marker = person == null ? null : link.first('_ATLAS_PORTRAIT');
+      if (person != null && marker != null && marker.text() == 'Y') {
+        final id = files.length == 1 ? mediaCache[files.single] : null;
+        if (id == null ||
+            (person.portraitId != null && person.portraitId != id)) {
+          out.warn('_ATLAS_PORTRAIT · ${person.id}');
+        } else {
+          person.portraitId = id;
+          final crops = marker.all('_ATLAS_CROP');
+          if (crops.isNotEmpty) {
+            final crop = _gedPortraitCrop(crops.singleOrNull?.text());
+            if (crop == null ||
+                (person.portraitCrop != null && person.portraitCrop != crop)) {
+              out.warn('_ATLAS_CROP · ${person.id}');
+            } else {
+              person.portraitCrop = crop;
+            }
+          }
+        }
       }
     }
     return ids.toList();
@@ -542,7 +578,7 @@ Transfer readExchange(
     if (direct.isNotEmpty) {
       p.events.add({...event('EVEN', ''), 'citations': direct});
     }
-    p.media.addAll(objects(n));
+    p.media.addAll(objects(n, person: p));
     atlas.people[p.id] = p;
     // A repeated link can carry the notes and pedigree on one occurrence
     // and the disproof on another. Keep the whole record for review.
@@ -875,7 +911,9 @@ Transfer _strom(Json j, String file) {
           final suffix = _mediaExtension('', photo.mimeType);
           if (suffix.isNotEmpty) name = '$name.$suffix';
         }
-        p.media.add(r.attach(name, photo.contentAsBytes()));
+        final id = r.attach(name, photo.contentAsBytes());
+        p.media.add(id);
+        if (photo.mimeType.startsWith('image/')) p.portraitId = id;
       } catch (_) {
         r.warn('photo · ${p.id}');
       }
@@ -1217,6 +1255,12 @@ Uint8List writeGed(
     put(2, 'TAG', '_REF urn:family-atlas:reference');
     put(2, 'TAG', '_CITN urn:family-atlas:catalogue-citation');
     put(2, 'TAG', '_ATLAS_CID urn:family-atlas:citation-id');
+    if (a.people.values.any((p) => p.portraitId != null)) {
+      put(2, 'TAG', '_ATLAS_PORTRAIT urn:family-atlas:portrait');
+      if (a.people.values.any((p) => p.portraitCrop != null)) {
+        put(2, 'TAG', '_ATLAS_CROP urn:family-atlas:portrait-crop');
+      }
+    }
     put(2, 'TAG', '_ATLAS_DATE urn:family-atlas:original-date');
     put(2, 'TAG', '_ATLAS_SEPARATE urn:family-atlas:separate-parentage');
     put(2, 'TAG', '_ATLAS_SIBLINGS urn:family-atlas:siblings');
@@ -1286,6 +1330,12 @@ Uint8List writeGed(
     }
     for (final m in p.media) {
       ref(1, mediaTags[m]!, ms[m]!);
+      if (m == p.portraitId) {
+        put(2, '_ATLAS_PORTRAIT', 'Y');
+        if (p.portraitCrop case final crop?) {
+          put(3, '_ATLAS_CROP', '${crop.x} ${crop.y} ${crop.zoom}');
+        }
+      }
     }
     for (final (k, f) in membership[p.id] ?? <(String, Family)>[]) {
       ref(1, k, fs[f.id]!);

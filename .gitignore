@@ -27,6 +27,24 @@
 
 **/[Ss]oukrom*/
 
+# Keep local editor notes, instructions and transcripts out of source folders.
+**/.agent/
+**/.agents/
+**/.claude/
+**/.codex/
+**/.gemini/
+**/.cursor/
+**/.antigravity/
+**/prompts/
+*.prompt
+*.md
+*.mdx
+*.txt
+!/README.md
+!**/CMakeLists.txt
+!/assets/fonts/OFL.txt
+!/assets/pdfium-licenses.txt
+
 # Miscellaneous
 *.class
 *.log

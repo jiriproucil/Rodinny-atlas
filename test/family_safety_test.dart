@@ -190,7 +190,7 @@ void main() {
         Family('first', ['a'], date: '1970', children: {'c': 'birth'}),
       );
     final (vault, id) = await show(t, a);
-    await tap(t, find.text('Propojit rodinu'));
+    await tap(t, find.byTooltip('Propojit rodinu'));
     await tap(t, find.text('Rodič'));
     await tap(t, find.text(a.people['a']!.pickerLabel));
     await tap(t, find.text('Samostatná rodičovská vazba'));
@@ -347,7 +347,7 @@ void main() {
         Family('mother', ['a'], children: {'c': 'birth', 'd': 'birth'}),
       );
     final (vault, id) = await show(t, a);
-    await tap(t, find.text('Propojit rodinu'));
+    await tap(t, find.byTooltip('Propojit rodinu'));
     await tap(t, find.text('Rodič'));
     await tap(t, find.text(a.people['d']!.pickerLabel));
     await tap(t, find.widgetWithText(CheckboxListTile, 'c'));

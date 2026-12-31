@@ -3,15 +3,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'forms.dart' show Tr;
+import 'forms.dart' show Tr, choose;
 import 'model.dart';
 import 'person_style.dart';
+import 'tree_ancestry.dart';
+part 'tree_fan.dart';
+part 'tree_controls.dart';
 part 'tree_surname_filter.dart';
 part 'tree_phone.dart';
 part 'tree_layout.dart';
 part 'tree_timeline.dart';
 
-const cardWidth = 200.0, cardHeight = 72.0, xStep = 272.0, yStep = 192.0;
+const cardWidth = 200.0, cardHeight = 120.0, xStep = 272.0, yStep = 192.0;
 const treeLinkColors = [
   Color(0xff386a58),
   Color(0xff93542f),
@@ -20,7 +23,7 @@ const treeLinkColors = [
 ];
 
 class _TreeFamilies {
-  _TreeFamilies(Atlas data) {
+  _TreeFamilies(this.data) {
     for (final family in data.families) {
       for (final p in family.parents) {
         (asParent[p] ??= []).add(family);
@@ -30,6 +33,8 @@ class _TreeFamilies {
       }
     }
   }
+  final Atlas data;
+  late final ancestry = TreeAncestry(data);
   final asParent = <String, List<Family>>{}, asChild = <String, List<Family>>{};
 
   Set<String> immediate(String id) {
@@ -160,6 +165,12 @@ class _LineArt extends CustomPainter {
       old.focus != focus;
 }
 
+typedef TreePortraitBuilder = Widget Function(
+  Person person,
+  double diameter,
+  Widget initials,
+);
+
 class TreeView extends StatefulWidget {
   const TreeView({
     super.key,
@@ -170,12 +181,16 @@ class TreeView extends StatefulWidget {
     required this.onNew,
     required this.onLinkFamily,
     this.phoneActions,
+    this.pageHeader,
+    this.portraitBuilder,
   });
   final Atlas data;
   final bool en;
   final ValueChanged<String> onPerson, onActions;
   final VoidCallback onNew, onLinkFamily;
   final PhoneTreeActions? phoneActions;
+  final TreePortraitBuilder? portraitBuilder;
+  final Widget Function(Widget? selection)? pageHeader;
   @override
   State<TreeView> createState() => TreeViewState();
 }
@@ -209,6 +224,9 @@ class TreeViewState extends State<TreeView>
         ({
           String? id,
           _SurnameFilter? surname,
+          bool fan,
+          ParentSide? side,
+          int rings,
           Set<String> expanded,
           Matrix4 matrix,
           Size frame,
@@ -218,9 +236,17 @@ class TreeViewState extends State<TreeView>
       >[];
   String? focus;
   _SurnameFilter? _surname;
+  ParentSide? _side;
+  late int _rings = widget.phoneActions == null ? 5 : 2;
+  FanPlan? _fan;
+  bool get _inFan => _fan != null;
+  bool get _ancestorsOnly => _inFan || _side != null;
   bool _dimDeceased = false;
   Set<String> _muted = const {};
-  late TreePlan plan;
+  Set<String>? _shown;
+  TreePlan? _plan;
+  TreePlan get plan => _plan ??= TreePlan(widget.data, _shown);
+  Size get _sceneSize => _fan?.size ?? plan.size;
   late _TreeFamilies _families;
   final _expandable = <String, bool>{};
   Size frame = Size.zero;
@@ -242,12 +268,7 @@ class TreeViewState extends State<TreeView>
       _families = _TreeFamilies(widget.data);
       _updateMuted();
       final people = widget.data.people;
-      final previous = plan;
-      final sameOverview =
-          focus == null &&
-          !frame.isEmpty &&
-          oldWidget.data.projectIdentity == widget.data.projectIdentity &&
-          previous.points.isNotEmpty;
+      final previous = _plan;
       expanded.removeWhere((id) => !people.containsKey(id));
       history.removeWhere(
         (s) =>
@@ -255,6 +276,20 @@ class TreeViewState extends State<TreeView>
             s.expanded.any((id) => !people.containsKey(id)),
       );
       if (!widget.data.people.containsKey(focus)) focus = null;
+      if (_ancestorsOnly) {
+        final oldSize = _sceneSize;
+        layout();
+        if (focus == null || _sceneSize != oldSize || !_hasVisibleCard()) {
+          _frameCurrentView();
+        }
+        return;
+      }
+      final sameOverview =
+          focus == null &&
+          !frame.isEmpty &&
+          oldWidget.data.projectIdentity == widget.data.projectIdentity &&
+          previous != null &&
+          previous.points.isNotEmpty;
       final previousSurname = _surname;
       final previousPoint = plan.points[focus];
       layout();
@@ -294,9 +329,25 @@ class TreeViewState extends State<TreeView>
     super.dispose();
   }
 
-  void layout() {
+  void layout({bool? fan}) {
     _clearHover();
     _expandable.clear();
+    final showFan = (fan ?? _inFan) && focus != null;
+    _fan = null;
+    _plan = null;
+    if (focus == null) _side = null;
+    if (showFan || _side != null) {
+      expanded.clear();
+      final ancestry = _families.ancestry;
+      if (showFan) {
+        final chart = FanPlan(ancestry, focus!, side: _side, rings: _rings);
+        _fan = chart;
+        _shown = chart.people;
+      } else {
+        _shown = ancestry.ancestors(focus!, _side);
+      }
+      return;
+    }
     Set<String>? shown;
     if (focus != null) {
       final visible = _families.immediate(focus!);
@@ -328,7 +379,8 @@ class TreeViewState extends State<TreeView>
         shown = members;
       }
     }
-    plan = TreePlan(widget.data, shown);
+    _shown = shown;
+    _plan = TreePlan(widget.data, shown);
   }
 
   void _updateMuted() {
@@ -348,7 +400,8 @@ class TreeViewState extends State<TreeView>
   String? get _selection => focus != null
       ? widget.data.people[focus]!.name
       : _surname?.names.join(', ');
-  String get _counts => '${plan.points.length} / ${widget.data.people.length}';
+  String get _counts =>
+      '${_shown?.length ?? widget.data.people.length} / ${widget.data.people.length}';
 
   Future<void> _filterSurname() async {
     final chosen = await showDialog<_SurnameFilter>(
@@ -367,27 +420,31 @@ class TreeViewState extends State<TreeView>
   }
 
   bool canExpand(String id) =>
-      focus == null ||
-      expanded.contains(id) ||
-      _expandable.putIfAbsent(
-        id,
-        () =>
-            plan.points.length < widget.data.people.length &&
-            _families.branch(id).any((p) => !plan.points.containsKey(p)),
-      );
+      !_ancestorsOnly &&
+      (focus == null ||
+          expanded.contains(id) ||
+          _expandable.putIfAbsent(
+            id,
+            () =>
+                plan.points.length < widget.data.people.length &&
+                _families.branch(id).any((p) => !plan.points.containsKey(p)),
+          ));
 
   void remember() {
     _restoring = null;
     final visible = _visibleScene;
-    final fitted = _fits(visible, plan.size);
+    final fitted = _fits(visible, _sceneSize);
     history.add((
       id: focus,
       surname: _surname,
+      fan: _inFan,
+      side: _side,
+      rings: _rings,
       expanded: {...expanded},
       matrix: camera.value.clone(),
       frame: frame,
-      fittedSize: fitted ? plan.size : null,
-      anchor: fitted ? null : _nearestCard(plan, visible),
+      fittedSize: fitted ? _sceneSize : null,
+      anchor: fitted || _inFan ? null : _nearestCard(plan, visible),
     ));
   }
 
@@ -411,6 +468,21 @@ class TreeViewState extends State<TreeView>
 
   void fit() {
     if (frame.isEmpty) return;
+    if (_inFan) {
+      final height = frame.height - (frame.height >= 210 ? 64 : 0);
+      final scale = math
+          .min(
+            (frame.width - 18) / _sceneSize.width,
+            (height - 18) / _sceneSize.height,
+          )
+          .clamp(.0000001, 1.4);
+      move(
+        scale,
+        _sceneSize.center(Offset.zero) +
+            Offset(0, (frame.height - height) / (2 * scale)),
+      );
+      return;
+    }
     final scale = math
         .min(
           (frame.width - 24) / plan.size.width,
@@ -469,13 +541,14 @@ class TreeViewState extends State<TreeView>
 
   bool _hasVisibleCard() {
     final visible = _visibleScene;
+    if (_fan case final fan?) return fan.intersects(visible);
     return plan.points.values.any(
       (point) => visible.overlaps(point & const Size(cardWidth, cardHeight)),
     );
   }
 
   void _frameCurrentView() {
-    if (_surname != null) {
+    if (_surname != null || _ancestorsOnly) {
       fit();
     } else if (focus == null) {
       openOverview();
@@ -486,16 +559,62 @@ class TreeViewState extends State<TreeView>
 
   void select(String id) {
     if (!widget.data.people.containsKey(id)) return;
+    if (_ancestorsOnly) {
+      _showAncestors(id, fan: _inFan, side: _side);
+      return;
+    }
+    _personBranch(id);
+  }
+
+  void _personBranch(String id) {
     remember();
     setState(() {
       focus = id;
       _surname = null;
+      _side = null;
       expanded
         ..clear()
         ..add(id);
-      layout();
+      layout(fan: false);
     });
     _frameSelection(id);
+  }
+
+  void _showAncestors(
+    String id, {
+    required bool fan,
+    ParentSide? side,
+    int? rings,
+  }) {
+    // Removing a line or leaving the fan can reveal an existing overview,
+    // surname filter or expanded branch. Keep its camera and expansion
+    // unless the user has since chosen a different starting person.
+    if (!fan && (_inFan || side == null)) {
+      for (var index = history.length - 1; index >= 0; index--) {
+        final previous = history[index];
+        if (previous.id != null && previous.id != id) break;
+        if (previous.fan || side == null && previous.side != null) continue;
+        if (previous.side != side) break;
+        final limit = _rings;
+        history.removeRange(index + 1, history.length);
+        back();
+        _rings = limit;
+        return;
+      }
+    }
+    if (!fan && side == null) {
+      _personBranch(id);
+      return;
+    }
+    remember();
+    setState(() {
+      focus = id;
+      _surname = null;
+      _side = side;
+      if (rings != null) _rings = rings;
+      layout(fan: fan);
+    });
+    fit();
   }
 
   void _frameSelection(String id) {
@@ -593,10 +712,12 @@ class TreeViewState extends State<TreeView>
     setState(() {
       focus = s.id;
       _surname = s.surname;
+      _side = s.side;
+      _rings = s.rings;
       expanded
         ..clear()
         ..addAll(s.expanded);
-      layout();
+      layout(fan: s.fan);
     });
     if (s.surname != null && _surname == null) {
       openOverview();
@@ -604,12 +725,16 @@ class TreeViewState extends State<TreeView>
       // Wait until the restored heading has been laid out. When the window
       // changed size, keep the same scene centre instead of its old pixel.
       _restoring = s.matrix;
-      _followCard(s.matrix, s.anchor);
+      if (_inFan) {
+        camera.value = s.matrix;
+      } else {
+        _followCard(s.matrix, s.anchor);
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !identical(_restoring, s.matrix)) return;
         _restoring = null;
         if (s.fittedSize != null &&
-            (s.frame != frame || s.fittedSize != plan.size)) {
+            (s.frame != frame || s.fittedSize != _sceneSize)) {
           fit();
           return;
         }
@@ -653,10 +778,12 @@ class TreeViewState extends State<TreeView>
     }
   }
 
+  double get _maxScale => _fan?.maxScale ?? 3;
+
   void zoom(double factor) {
     final center = camera.toScene(frame.center(Offset.zero));
     move(
-      (camera.value.getMaxScaleOnAxis() * factor).clamp(0.0000001, 3),
+      (camera.value.getMaxScaleOnAxis() * factor).clamp(0.0000001, _maxScale),
       center,
     );
   }
@@ -690,29 +817,46 @@ class TreeViewState extends State<TreeView>
         ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, constraints) => _tree(context, constraints.maxHeight),
+    final view = LayoutBuilder(
+      builder: (context, constraints) => _tree(context, constraints.biggest),
     );
+    if (widget.pageHeader case final header?) {
+      return Column(
+        children: [
+          header(_selectionLabel()),
+          const Divider(height: 1),
+          Expanded(child: view),
+        ],
+      );
+    }
+    return view;
   }
 
-  Widget _toolbar(double height) {
+  Widget _toolbar(Size size) {
     if (widget.phoneActions case final actions?) {
       return _phoneHeader(actions);
     }
-    final toolbar = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-      alignment: Alignment.centerLeft,
+    final theme = Theme.of(context);
+    final height = size.height;
+    // Keep the text labels as the window narrows. Drop optional icons
+    // before wrapping controls, respecting the system text scale.
+    final compact = size.width < 990;
+    final narrow = size.width < 790;
+    final toolbar = Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10, vertical: 5),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
+        spacing: narrow ? 3 : (compact ? 4 : 6),
+        alignment: WrapAlignment.center,
         children: [
           IconButton(
             tooltip: t('Zpět', 'Back'),
             onPressed: history.isEmpty ? null : back,
             icon: const Icon(Icons.arrow_back, size: 19),
           ),
+          _viewButtons(icons: !compact),
           ChoiceChip(
-            label: Text(t('Celý rodokmen', 'Whole tree')),
+            label: Text(t('Celý strom', 'Whole tree')),
             selected: focus == null && _surname == null,
             onSelected: (_) {
               if (focus != null || _surname != null) whole();
@@ -720,52 +864,78 @@ class TreeViewState extends State<TreeView>
           ),
           ChoiceChip(
             label: Text(t('Větev osoby', 'Person branch')),
-            selected: focus != null,
+            selected: focus != null && !_ancestorsOnly,
             onSelected: (_) {
-              if (focus == null) select(plan.points.keys.first);
+              if (focus == null || _ancestorsOnly) _personBranch(_root);
             },
           ),
           ChoiceChip(
-            avatar: const Icon(Icons.manage_search, size: 19),
+            avatar: compact ? null : const Icon(Icons.manage_search, size: 18),
             label: Text(t('Podle příjmení', 'By surname')),
             selected: _surname != null,
             onSelected: (_) => _filterSurname(),
           ),
+          ..._lineButtons(icons: size.width >= 880),
           FilterChip(
-            avatar: const Icon(Icons.tonality, size: 18),
+            avatar: compact ? null : const Icon(Icons.tonality, size: 18),
             label: Text(t('Ztlumit zemřelé', 'Dim deceased')),
             selected: _dimDeceased,
             onSelected: _setDimDeceased,
           ),
-          OutlinedButton.icon(
-            onPressed: widget.data.people.length < 2
-                ? null
-                : widget.onLinkFamily,
-            icon: const Icon(Icons.family_restroom),
-            label: Text(t('Propojit rodinu', 'Link a family')),
-          ),
-          if (_selection case final selection?)
-            Text(
-              '$selection · $_counts',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+          if (widget.pageHeader == null) ?_selectionLabel(),
         ],
       ),
     );
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: height * .5),
-      child: SingleChildScrollView(primary: false, child: toolbar),
+      child: SingleChildScrollView(
+        primary: false,
+        child: Theme(
+          data: theme.copyWith(
+            chipTheme: theme.chipTheme.copyWith(
+              labelStyle: theme.textTheme.labelLarge?.copyWith(
+                fontSize: narrow ? 12 : 13,
+              ),
+              labelPadding: EdgeInsets.symmetric(
+                horizontal: narrow ? 2 : (compact ? 3 : 5),
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: narrow ? 2 : 5,
+                vertical: 5,
+              ),
+              showCheckmark: false,
+            ),
+            visualDensity: height < 400
+                ? VisualDensity.compact
+                : theme.visualDensity,
+            materialTapTargetSize: height < 400
+                ? MaterialTapTargetSize.shrinkWrap
+                : theme.materialTapTargetSize,
+          ),
+          child: toolbar,
+        ),
+      ),
     );
   }
 
-  Widget _tree(BuildContext context, double height) {
+  Widget _tree(BuildContext context, Size size) {
     final dark = Theme.of(context).brightness == Brightness.dark,
         color = Theme.of(context).colorScheme;
+    final chart = _inFan
+        ? _FanChart(
+            _fan!,
+            widget.data,
+            t,
+            _muted,
+            select,
+            widget.onPerson,
+            widget.onActions,
+            camera,
+          )
+        : null;
     return Column(
       children: [
-        _toolbar(height),
+        _toolbar(size),
         const Divider(height: 1),
         Expanded(
           child: LayoutBuilder(
@@ -810,12 +980,13 @@ class TreeViewState extends State<TreeView>
                       onInteractionStart: (_) => pan.stop(),
                       transformationController: camera,
                       minScale: 0.0000001,
-                      maxScale: 3,
+                      maxScale: _maxScale,
                       boundaryMargin: const EdgeInsets.all(double.infinity),
                       builder: (context, quad) {
+                        if (chart != null) return chart;
                         final rect = Rect.fromLTRB(
-                          quad.point0.x - 220,
-                          quad.point0.y - 90,
+                          quad.point0.x - cardWidth - 20,
+                          quad.point0.y - cardHeight - 20,
                           quad.point2.x + 220,
                           quad.point2.y + 90,
                         );
@@ -855,6 +1026,18 @@ class TreeViewState extends State<TreeView>
                                         );
                                         if (id != null) select(id);
                                       },
+                                      onLongPressStart: (tap) {
+                                        final id = _overviewPerson(
+                                          tap.localPosition,
+                                        );
+                                        if (id != null) widget.onActions(id);
+                                      },
+                                      onSecondaryTapUp: (tap) {
+                                        final id = _overviewPerson(
+                                          tap.localPosition,
+                                        );
+                                        if (id != null) widget.onActions(id);
+                                      },
                                       child: CustomPaint(
                                         painter: _Overview(
                                           plan,
@@ -871,183 +1054,14 @@ class TreeViewState extends State<TreeView>
                                   (e) => rect.contains(e.value),
                                 ))
                                   Positioned(
+                                    key: ValueKey(entry.key),
                                     left: entry.value.dx,
                                     top: entry.value.dy,
                                     width: cardWidth,
                                     height: cardHeight,
-                                    child: Builder(
-                                      builder: (_) {
-                                        final p =
-                                                widget.data.people[entry.key]!,
-                                            selected = focus == p.id,
-                                            years = p.years,
-                                            accent = personAccent(p.sex, color);
-                                        final card = Material(
-                                          color: Color.alphaBlend(
-                                            accent.withValues(
-                                              alpha: selected ? .18 : .07,
-                                            ),
-                                            color.surface,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                            side: BorderSide(
-                                              color: selected
-                                                  ? color.primary
-                                                  : accent.withValues(
-                                                      alpha: .5,
-                                                    ),
-                                              width: selected ? 2 : 1,
-                                            ),
-                                          ),
-                                          child: InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                            onTap: () => select(p.id),
-                                            onLongPress: () =>
-                                                widget.onActions(p.id),
-                                            onSecondaryTap: () =>
-                                                widget.onActions(p.id),
-                                            child: Padding(
-                                              padding: const EdgeInsets.only(
-                                                left: 9,
-                                                right: 3,
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  PersonAvatar(
-                                                    p,
-                                                    t,
-                                                    radius: 16,
-                                                  ),
-                                                  const SizedBox(width: 7),
-                                                  Expanded(
-                                                    child: Column(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      children: [
-                                                        Flexible(
-                                                          child: Text(
-                                                            p.name,
-                                                            maxLines: 2,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style:
-                                                                const TextStyle(
-                                                                  fontSize: 14,
-                                                                  fontFamily: 'AtlasSerif',
-                                                                  height: 1.12,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                        if (years !=
-                                                            '… – …') ...[
-                                                          const SizedBox(
-                                                            height: 4,
-                                                          ),
-                                                          Text(
-                                                            years,
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style: TextStyle(
-                                                              fontSize: 11,
-                                                              color: color
-                                                                  .onSurfaceVariant,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ],
-                                                    ),
-                                                  ),
-                                                  Column(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      _tiny(
-                                                        Icons.info_outline,
-                                                        t(
-                                                          'Karta osoby',
-                                                          'Person details',
-                                                        ),
-                                                        () => widget.onPerson(
-                                                          p.id,
-                                                        ),
-                                                      ),
-                                                      if (canExpand(p.id))
-                                                        _tiny(
-                                                          expanded.contains(
-                                                                p.id,
-                                                              )
-                                                              ? Icons
-                                                                    .unfold_less
-                                                              : Icons
-                                                                    .unfold_more,
-                                                          focus == null
-                                                              ? t(
-                                                                  'Otevřít celou větev osoby',
-                                                                  'Open full person branch',
-                                                                )
-                                                              : expanded
-                                                                    .contains(
-                                                                      p.id,
-                                                                    )
-                                                              ? t(
-                                                                  'Sbalit větev',
-                                                                  'Collapse branch',
-                                                                )
-                                                              : t(
-                                                                  'Rozbalit předky a potomky',
-                                                                  'Expand ancestors and descendants',
-                                                                ),
-                                                          () => expand(p.id),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                        final tile = !_muted.contains(p.id)
-                                            ? card
-                                            : Semantics(
-                                                label: t(
-                                                  'Zemřelá osoba',
-                                                  'Deceased person',
-                                                ),
-                                                child: Opacity(
-                                                  opacity: .45,
-                                                  child: card,
-                                                ),
-                                              );
-                                        if (focus != null || _surname != null) {
-                                          return tile;
-                                        }
-                                        return MouseRegion(
-                                          onEnter: (_) => _hovered.value = p.id,
-                                          onHover: (_) => _hovered.value = p.id,
-                                          onExit: (_) {
-                                            if (_hovered.value == p.id) {
-                                              _clearHover();
-                                            }
-                                          },
-                                          child: tile,
-                                        );
-                                      },
+                                    child: _personTile(
+                                      widget.data.people[entry.key]!,
+                                      color,
                                     ),
                                   ),
                             ],
@@ -1056,7 +1070,28 @@ class TreeViewState extends State<TreeView>
                       },
                     ),
                   ),
-                  if (frame.width >= 315 && frame.height >= 160)
+                  if (_emptyLine case final message?)
+                    Positioned(
+                      top: 8,
+                      left: 12,
+                      right: 12,
+                      child: IgnorePointer(
+                        child: Text(
+                          message,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: color.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                  if (_inFan && frame.width >= 300 && frame.height >= 160)
+                    Positioned(
+                      left: 12,
+                      bottom: 12,
+                      child: _generationControl(),
+                    ),
+                  if (!_inFan && frame.width >= 315 && frame.height >= 160)
                     Positioned(
                       left: 12,
                       bottom: 12,
@@ -1140,6 +1175,166 @@ class TreeViewState extends State<TreeView>
     );
   }
 
+  Widget _personTile(Person person, ColorScheme scheme) {
+    final id = person.id;
+    final selected = focus == id;
+    final accent = personAccent(person.sex, scheme);
+    final years = person.years;
+    final initials = Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          person.initials,
+          key: ValueKey('tree-initials-$id'),
+          style: TextStyle(
+            color: accent,
+            fontFamily: 'AtlasSerif',
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
+      ),
+    );
+    final portrait = person.portraitId == null
+        ? initials
+        : widget.portraitBuilder?.call(person, 44, initials) ?? initials;
+    final ring = selected ? scheme.primary : accent.withValues(alpha: .55);
+    final badge = Semantics(
+      label: personSexLabel(person.sex, t),
+      child: Container(
+        width: 50,
+        height: 50,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.surface,
+          border: Border.all(color: ring),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: accent.withValues(alpha: .13),
+          ),
+          child: portrait,
+        ),
+      ),
+    );
+
+    final corners = BorderRadius.circular(14);
+    final card = Material(
+      key: ValueKey('tree-card-$id'),
+      color: Color.alphaBlend(
+        accent.withValues(alpha: selected ? .13 : .055),
+        scheme.surface,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: corners,
+        side: BorderSide(
+          color: selected ? scheme.primary : accent.withValues(alpha: .43),
+          width: selected ? 2 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: corners,
+        onTap: () => select(id),
+        onLongPress: () => widget.onActions(id),
+        onSecondaryTap: () => widget.onActions(id),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              // Keep two name lines and the dates inside the fixed-size node.
+              // The chart itself can be zoomed up to three times.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.1,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      badge,
+                      const SizedBox(height: 6),
+                      Flexible(
+                        child: Text(
+                          person.name,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontFamily: 'AtlasSerif',
+                            height: 1.15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      if (years != '… – …') ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          years,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.15,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (canExpand(id))
+              Positioned(
+                top: 3,
+                left: 3,
+                child: _tiny(
+                  expanded.contains(id) ? Icons.unfold_less : Icons.unfold_more,
+                  focus == null
+                      ? t(
+                          'Otevřít celou větev osoby',
+                          'Open full person branch',
+                        )
+                      : expanded.contains(id)
+                      ? t('Sbalit větev', 'Collapse branch')
+                      : t(
+                          'Rozbalit předky a potomky',
+                          'Expand ancestors and descendants',
+                        ),
+                  () => expand(id),
+                ),
+              ),
+            Positioned(
+              top: 3,
+              right: 3,
+              child: _tiny(
+                Icons.info_outline,
+                t('Karta osoby', 'Person details'),
+                () => widget.onPerson(id),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final tile = !_muted.contains(id)
+        ? card
+        : Semantics(
+            label: t('Zemřelá osoba', 'Deceased person'),
+            child: Opacity(opacity: .45, child: card),
+          );
+    if (focus != null || _surname != null) return tile;
+    return MouseRegion(
+      onEnter: (_) => _hovered.value = id,
+      onHover: (_) => _hovered.value = id,
+      onExit: (_) {
+        if (_hovered.value == id) _clearHover();
+      },
+      child: tile,
+    );
+  }
+
   Widget _tiny(IconData icon, String hint, VoidCallback action) => Tooltip(
     message: hint,
     child: Semantics(
@@ -1147,7 +1342,15 @@ class TreeViewState extends State<TreeView>
       label: hint,
       child: InkWell(
         onTap: action,
-        child: SizedBox(width: 32, height: 34, child: Icon(icon, size: 17)),
+        customBorder: const CircleBorder(),
+        child: SizedBox.square(
+          dimension: 34,
+          child: Icon(
+            icon,
+            size: 17,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
       ),
     ),
   );

@@ -86,6 +86,7 @@ const _numbers = {
 
 Json agentDescription() => {
   'version': appVersion,
+  'author': appAuthor,
   'query': 'atlas query - reads one UTF-8 JSON object from stdin. Read only. No shell, network or server required.',
   'example': {'command': 'projects'},
   'commands': {

@@ -110,7 +110,7 @@ void main() {
           Family('two', ['Anna', 'Boris'], date: '1910'),
         ]);
       final vault = await _start(t, data);
-      await _tap(t, find.text('Propojit rodinu'));
+      await _tap(t, find.byTooltip('Propojit rodinu'));
       await _tap(t, find.text('Rodič'));
       await _tap(t, find.text(data.people['Anna']!.pickerLabel));
       await _tap(t, find.widgetWithText(CheckboxListTile, 'Cyril'));
@@ -137,7 +137,7 @@ void main() {
           Family('two', ['Anna'], children: {'Cyril': 'birth'}),
         ]);
       final vault = await _start(t, data);
-      await _tap(t, find.text('Propojit rodinu'));
+      await _tap(t, find.byTooltip('Propojit rodinu'));
       await _tap(t, find.text('Rodič'));
       await _tap(t, find.text(data.people['Anna']!.pickerLabel));
       await _tap(t, find.text('Samostatná rodičovská vazba'));
@@ -237,7 +237,7 @@ void main() {
         ..families.add(Family('__new', ['Anna', 'Boris'], date: '1900'));
       final vault = await _start(t, data);
       await _profile(t);
-      await _tap(t, find.text('Přidat dítě'));
+      await _tap(t, find.byTooltip('Přidat dítě'));
       expect(find.text('＋ Založit novou osobu'), findsOneWidget);
       await _tap(t, find.text(data.people['__new']!.pickerLabel));
       await _tap(t, find.text('Anna + Boris · 1900'));

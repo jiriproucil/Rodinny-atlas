@@ -1,10 +1,15 @@
 part of 'main.dart';
 
 class _NewPersonFamily {
-  _NewPersonFamily({this.lockedParent, this.forChild, this.forPartner});
-  final String? lockedParent, forChild, forPartner;
+  _NewPersonFamily({
+    this.lockedParent,
+    this.lockedSibling,
+    this.forChild,
+    this.forPartner,
+  }) : siblings = {?lockedSibling};
+  final String? lockedParent, lockedSibling, forChild, forPartner;
   final parents = <Person>[];
-  final siblings = <String>{};
+  final Set<String> siblings;
   String? selectedFamilyId;
 
   String? issue(Atlas data, Tr t) {
@@ -69,7 +74,9 @@ class _NewPersonFamily {
         (f) => !f.siblingGroup && f.children.containsKey(sibling),
       );
       if (known.any((f) => f.parents.any(parentIds.contains))) continue;
-      if (parentIds.isNotEmpty && known.isEmpty) {
+      // A new sibling's parents do not supply missing parents on the
+      // profile from which the user opened the form.
+      if (parentIds.isNotEmpty && known.isEmpty && sibling != lockedSibling) {
         sharedChildren.add(sibling);
       } else {
         // A sibling link alone does not identify which parent is shared.
@@ -180,7 +187,8 @@ class _FamilyFieldsState extends State<_FamilyFields> {
           !f.parents.any(draft.siblings.contains),
     );
     return ExpansionTile(
-      initiallyExpanded: draft.parents.isNotEmpty,
+      initiallyExpanded:
+          draft.parents.isNotEmpty || draft.lockedSibling != null,
       tilePadding: EdgeInsets.zero,
       title: Text(t('Rodiče a sourozenci', 'Parents and siblings')),
       subtitle: draft.parents.isEmpty && draft.siblings.isEmpty
@@ -254,7 +262,9 @@ class _FamilyFieldsState extends State<_FamilyFields> {
                 InputChip(
                   label: Text(widget.data.people[id]!.name),
                   avatar: const Icon(Icons.people_outline, size: 16),
-                  onDeleted: () => setState(() => draft.siblings.remove(id)),
+                  onDeleted: id == draft.lockedSibling
+                      ? null
+                      : () => setState(() => draft.siblings.remove(id)),
                 ),
               if (widget.data.people.keys.any(
                 (id) =>

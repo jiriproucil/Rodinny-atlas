@@ -34,8 +34,8 @@ const _projectTopics = <_Topic>[
   _Topic(
     'Importovat GEDCOM nebo GEDZIP',
     'Import GEDCOM or GEDZIP',
-    'Zvolte Importovat GEDCOM nebo GEDZIP a vyberte soubor .ged, .gdz nebo .gdz.zip. Atlas čte GEDCOM 5.5.1 a 7.x v kódování UTF-8. V okně Náhled přenosu si projděte počty záznamů a případná upozornění na chybějící přílohy nebo nepřevedené údaje. Volbou Vytvořit nový projekt otevřete rodokmen samostatně.',
-    'Choose Import GEDCOM or GEDZIP and select a .ged, .gdz or .gdz.zip file. Family Atlas reads GEDCOM 5.5.1 and 7.x in UTF-8. In Transfer preview, check the record counts and any warnings about missing files or fields that couldn’t be imported. Choose Create new project to open the tree as a separate project.',
+    'Zvolte Importovat GEDCOM nebo GEDZIP a vyberte soubor .ged, .gdz, .gedzip nebo .gdz.zip. Atlas čte GEDCOM 5.5.1 a 7.x v kódování UTF-8. Rozbalený obsah GEDZIP může mít nejvýše 1 GiB. V okně Náhled přenosu si projděte počty záznamů a případná upozornění na chybějící přílohy nebo nepřevedené údaje. Volbou Vytvořit nový projekt otevřete rodokmen samostatně.',
+    'Choose Import GEDCOM or GEDZIP and select a .ged, .gdz, .gedzip or .gdz.zip file. Family Atlas reads GEDCOM 5.5.1 and 7.x in UTF-8. The uncompressed contents of a GEDZIP file must fit within 1 GiB. In Transfer preview, check the record counts and any warnings about missing files or fields that couldn’t be imported. Choose Create new project to open the tree as a separate project.',
   ),
   _Topic(
     'Fotografie a další soubory k importu',
@@ -52,8 +52,8 @@ const _projectTopics = <_Topic>[
   _Topic(
     'Přenos do jiného genealogického programu',
     'Transfer to another genealogy app',
-    'Zvolte Exportovat rodokmen a podle možností cílového programu vyberte GEDCOM 7 (.ged) nebo GEDCOM 5.5.1 (.ged). Soubor .ged obsahuje odkazy na přílohy. Chcete-li přibalit i soubory z Pramenů, zvolte GEDZIP 7 s přílohami. Badatelský deník a jeho přílohy přenese pouze úplná záloha .atlas.',
-    'Choose Export family tree and select GEDCOM 7 (.ged) or GEDCOM 5.5.1 (.ged) to match the receiving app. A .ged file contains references to attachments. To include the files from Sources, choose GEDZIP 7 with attachments. Only a full .atlas backup includes the research log and its attachments.',
+    'Zvolte Exportovat rodokmen a podle možností cílového programu vyberte GEDCOM 7 (.ged) nebo GEDCOM 5.5.1 (.ged). Soubor .ged obsahuje odkazy na přílohy. Chcete-li přibalit i soubory z Pramenů, zvolte GEDZIP 7 s přílohami. Limit je 1 GiB rozbaleného obsahu.\n\nVýběr portrétu a jeho výřez ukládá Atlas do vlastních rozšíření GEDCOM, která jiné programy nemusí přečíst. Badatelský deník a jeho přílohy přenese pouze úplná záloha .atlas.',
+    'Choose Export family tree and select GEDCOM 7 (.ged) or GEDCOM 5.5.1 (.ged) to match the receiving app. A .ged file contains references to attachments. To include the files from Sources, choose GEDZIP 7 with attachments. The limit is 1 GiB of uncompressed data.\n\nAtlas stores portrait selections and crops in custom GEDCOM extensions that other apps may ignore. Only a full .atlas backup includes the research log and its attachments.',
   ),
   _Topic(
     'Celý rodokmen do PDF',

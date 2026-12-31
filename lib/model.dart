@@ -12,7 +12,7 @@ const occurrenceEventTypes = {
   'EMIG',
   'IMMI',
 };
-const appVersion = '1.15.4';
+const appVersion = '2.0.0';
 const appAuthor = 'jiriproucil <j.proucil@gmail.com>';
 
 // For descriptive events such as occupation, N can be ordinary text.
@@ -66,6 +66,10 @@ List<Json> _readEvents(Object? rows) {
   ];
 }
 
+// x and y describe the fraction of the overflow cropped from the left and
+// top. The same framing can therefore be reused at any display resolution.
+typedef PortraitCrop = ({double x, double y, double zoom});
+
 class Person {
   Person(
     this.id,
@@ -75,6 +79,8 @@ class Person {
     this.suffix = '',
     this.note = '',
     this.sex = 'U',
+    this._portraitId,
+    this.portraitCrop,
     List<Json>? events,
     List<String>? media,
   }) : events = events ?? [],
@@ -83,6 +89,15 @@ class Person {
   String given, surname, maiden, suffix, note, sex;
   final List<Json> events;
   final List<String> media;
+  // A portrait is a choice among this person's files, not a second copy.
+  String? _portraitId;
+  PortraitCrop? portraitCrop;
+  String? get portraitId => _portraitId;
+  set portraitId(String? value) {
+    if (value != _portraitId) portraitCrop = null;
+    _portraitId = value;
+  }
+
   Json? get birth => events
       .where((e) => e['type'] == 'BIRT' && !isNegatedEvent(e))
       .firstOrNull;
@@ -99,10 +114,10 @@ class Person {
       [given, surname, suffix].where((s) => s.isNotEmpty).join(' ');
   String get pickerLabel =>
       '$name${maiden.isEmpty ? '' : ' ($maiden)'} · $years';
-  String get initials => [given, surname]
-      .where((s) => s.isNotEmpty)
-      .map((s) => String.fromCharCode(s.runes.first))
-      .join();
+  static final _initial = RegExp(r'^\s*([^\s\p{M}]\p{M}*)', unicode: true);
+  String get initials => [
+    for (final s in [given, surname]) ?_initial.firstMatch(s)?[1],
+  ].join();
   String get years {
     String year(Json? e, String fallback) {
       final date = e == null ? '' : displayDate(e['date'], e['datePhrase']);
@@ -124,6 +139,9 @@ class Person {
     'note': note,
     'events': events,
     'media': media,
+    if (portraitId != null) 'portraitId': portraitId,
+    if (portraitCrop case final crop?)
+      'portraitCrop': {'x': crop.x, 'y': crop.y, 'zoom': crop.zoom},
   };
   factory Person.read(Json j) => Person(
     j['id'],
@@ -135,6 +153,20 @@ class Person {
     sex: j['sex'] ?? 'U',
     events: _readEvents(j['events']),
     media: strings(j['media']),
+    portraitId: switch (j['portraitId']) {
+      null => null,
+      String id => id,
+      _ => throw const FormatException('Invalid portrait ID'),
+    },
+    portraitCrop: switch (j['portraitCrop']) {
+      null => null,
+      {'x': num x, 'y': num y, 'zoom': num zoom} => (
+        x: x.toDouble(),
+        y: y.toDouble(),
+        zoom: zoom.toDouble(),
+      ),
+      _ => throw const FormatException('Invalid portrait crop'),
+    },
   );
 }
 
@@ -142,6 +174,25 @@ String displayDate(String date, String? phrase) => [
   date,
   if (phrase != null && phrase != date) phrase,
 ].where((s) => s.isNotEmpty).join(' · ');
+
+final _yearDigits = RegExp(r'(?<!\d)\d{3,4}(?!\d)');
+final _clockTime = RegExp(
+  r'\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s*[+-](?:0\d|1[0-4]):?[0-5]\d(?!\d))?',
+);
+
+/// Approximate year for sorting and tree layout. Preserve the recorded text for display.
+int? approximateYear(String? date, String? phrase) {
+  for (final text in [date, phrase].nonNulls) {
+    // Neither fractional seconds nor UTC offsets are a second year.
+    final value = text.contains(':') ? text.replaceAll(_clockTime, ' ') : text;
+    final years = _yearDigits.allMatches(value).take(2).iterator;
+    if (!years.moveNext()) continue;
+    final first = int.parse(years.current.group(0)!);
+    if (!years.moveNext()) return first;
+    return (first + int.parse(years.current.group(0)!)) ~/ 2;
+  }
+  return null;
+}
 
 class Family {
   Family(
@@ -483,6 +534,20 @@ class Atlas {
     for (final p in people.values) {
       if (!p.media.every(assets.contains)) {
         throw const FormatException('Missing reference');
+      }
+      if (p.portraitId != null && !p.media.contains(p.portraitId)) {
+        throw const FormatException('Portrait must be attached to its owner');
+      }
+      if (p.portraitCrop case final crop?) {
+        if (p.portraitId == null ||
+            !(crop.x >= 0 &&
+                crop.x <= 1 &&
+                crop.y >= 0 &&
+                crop.y <= 1 &&
+                crop.zoom >= 1 &&
+                crop.zoom <= 5)) {
+          throw const FormatException('Invalid portrait crop');
+        }
       }
       final eventIds = <String>{};
       for (final e in p.events) {
@@ -989,7 +1054,10 @@ class Atlas {
   }
 
   void detachPersonMedia(String personId, String mediaId) {
-    people[personId]?.media.removeWhere((id) => id == mediaId);
+    final person = people[personId];
+    if (person == null) return;
+    person.media.removeWhere((id) => id == mediaId);
+    if (person.portraitId == mediaId) person.portraitId = null;
   }
 
   void detachCitationMedia(String citationId, String mediaId) {

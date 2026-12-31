@@ -2,7 +2,7 @@ name: macOS build and test
 on:
   workflow_dispatch:
   push:
-    paths: ['lib/**', 'assets/**', 'macos/**', 'test/**', 'pubspec.*', '.github/workflows/macos.yml']
+    paths: ['lib/**', 'bin/**', 'assets/**', 'macos/**', 'test/**', 'pubspec.*', '.github/workflows/macos.yml']
 permissions:
   contents: read
 jobs:

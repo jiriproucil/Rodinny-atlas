@@ -164,6 +164,7 @@ void main() {
         unorderedEquals(commands.map((c) => c.first)),
       );
       expect(description['version'], appVersion);
+      expect(description['author'], appAuthor);
       for (final args in commands) {
         final request = jsonDecode(jsonEncode(positionalQuery(args)));
         expect(

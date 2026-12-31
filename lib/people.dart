@@ -188,6 +188,8 @@ extension _People on _HomeState {
           if (death == null) ?updatedDeath,
         ],
         media: old?.media.toList(),
+        portraitId: old?.portraitId,
+        portraitCrop: old?.portraitCrop,
       );
     }
 
@@ -488,18 +490,38 @@ extension _People on _HomeState {
   Future<void> relation(String id, String mode) async {
     // Imported person and family IDs are arbitrary, including "__new".
     final newPerson = newId(), newFamily = newId();
+    final sibling = mode == 'sibling';
+    final excluded = sibling ? data.relatives(id) : {id};
     final existing = {
-      for (final p in data.people.values.where((p) => p.id != id))
-        p.id: p.pickerLabel,
+      for (final p in data.people.values)
+        if (!excluded.contains(p.id)) p.id: p.pickerLabel,
     };
     final choice = await choose(
       context,
       t,
-      t('Připojit příbuzného', 'Link a relative'),
+      sibling
+          ? t('Přidat sourozence', 'Add sibling')
+          : t('Připojit příbuzného', 'Link a relative'),
       {newPerson: t('＋ Založit novou osobu', '＋ Create a person'), ...existing},
       search: true,
     );
     if (choice == null || !mounted) return;
+    if (sibling) {
+      if (choice == newPerson) {
+        final family = _NewPersonFamily(lockedSibling: id);
+        await newPersonForm(family, family.save);
+      } else {
+        await commitFamily((next) {
+          final draft = PersonRelationships(next, id);
+          draft.selected[RelativeRole.sibling]!.add(choice);
+          final families = draft.buildFamilies();
+          next.families
+            ..clear()
+            ..addAll(families);
+        });
+      }
+      return;
+    }
     String? unit;
     var separateParentage = false;
     var type = 'birth';
@@ -1286,384 +1308,5 @@ extension _People on _HomeState {
     vault.save(draft);
     redraw(() => data = draft);
     message(t('Změna uložena.', 'Change saved.'));
-  }
-
-  Future<void> profile(String id) async {
-    final desktop = !androidPhone && MediaQuery.sizeOf(context).width >= 830;
-    Widget cardAction(String label, IconData icon, VoidCallback run) => desktop
-        ? TextButton.icon(
-            icon: Icon(icon, size: 17),
-            label: Text(label),
-            onPressed: run,
-          )
-        : IconButton(tooltip: label, icon: Icon(icon), onPressed: run);
-    Widget content(BuildContext ctx) => StatefulBuilder(
-      builder: (ctx, refresh) {
-        final p = data.people[id];
-        if (p == null) {
-          return AlertDialog(
-            content: Text(
-              t(
-                'Osoba byla mezitím odstraněna.',
-                'This person has been deleted.',
-              ),
-            ),
-            actions: [
-              IconButton(
-                tooltip: t('Zavřít', 'Close'),
-                onPressed: () => Navigator.pop(ctx),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          );
-        }
-        Future<void> act(Future<void> Function() task) async {
-          await guard(task);
-          if (ctx.mounted) refresh(() {});
-        }
-
-        final families = data.families
-            .where((f) => f.parents.contains(id) || f.children.containsKey(id))
-            .toList();
-        final asParent = families.where((f) => f.parents.contains(id));
-        final relatives = {
-          t('Rodiče', 'Parents'): {
-            for (final f in families)
-              if (f.children.containsKey(id)) ...f.parents,
-          },
-          t('Partner / partnerka', 'Partner'): {
-            for (final f in asParent) ...f.parents.where((pid) => pid != id),
-          },
-          t('Sourozenci', 'Siblings'): data.siblingsOf(id),
-          t('Děti', 'Children'): {for (final f in asParent) ...f.children.keys},
-        };
-        final mediaIds = p.media.toSet();
-        return FractionallySizedBox(
-          heightFactor: desktop ? 1 : .88,
-          child: ScaffoldMessenger(
-            key: sheetMessenger,
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              body: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
-                children: [
-                  Row(
-                    children: [
-                      PersonAvatar(p, t, radius: 25),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.name,
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontFamily: 'AtlasSerif',
-                              ),
-                            ),
-                            Text(
-                              '${p.years}${p.maiden.isEmpty ? '' : ' · ${t("roz.", "born")} ${p.maiden}'}',
-                            ),
-                            if (p.birthPlace.isNotEmpty)
-                              Text(
-                                '${t("Místo narození", "Place of birth")} · ${p.birthPlace}',
-                              ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: t('Upravit', 'Edit'),
-                        onPressed: () => act(() => editPerson(p)),
-                        icon: const Icon(Icons.edit_outlined),
-                      ),
-                      IconButton(
-                        tooltip: t('Zavřít', 'Close'),
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      cardAction(
-                        t('Kopírovat kartu', 'Copy card'),
-                        Icons.copy,
-                        () => act(() => copyAgentCard(id)),
-                      ),
-                      cardAction(
-                        t('Kopírovat pro AI', 'Copy for AI'),
-                        Icons.auto_awesome_outlined,
-                        () => act(() => copyForAi(ctx, id)),
-                      ),
-                      cardAction(
-                        t('Vložit návrh změn', 'Paste proposed changes'),
-                        Icons.content_paste,
-                        () => act(() => pasteProposal(ctx, id)),
-                      ),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: Theme.of(ctx).colorScheme.error,
-                        ),
-                        icon: const Icon(Icons.delete_outline),
-                        label: Text(t('Odstranit osobu', 'Delete person')),
-                        onPressed: () => act(() async {
-                          if (await deletePerson(ctx, p) && ctx.mounted) {
-                            Navigator.pop(ctx);
-                          }
-                        }),
-                      ),
-                    ],
-                  ),
-                  if (p.note.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: SelectableText(p.note),
-                    ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      ActionChip(
-                        avatar: const Icon(Icons.family_restroom, size: 17),
-                        label: Text(t('Propojit rodinu', 'Link a family')),
-                        onPressed: data.people.length > 1
-                            ? () => act(() => linkFamily(id))
-                            : null,
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.route_outlined, size: 17),
-                        label: Text(
-                          t('Příbuzenská cesta', 'Relationship path'),
-                        ),
-                        onPressed: data.people.length > 1
-                            ? () => act(() => relatePath(id))
-                            : null,
-                      ),
-                      for (final e in {
-                        'parent': t('Přidat rodiče', 'Add parent'),
-                        'partner': t('Přidat partnera', 'Add partner'),
-                        'child': t('Přidat dítě', 'Add child'),
-                      }.entries)
-                        ActionChip(
-                          avatar: const Icon(Icons.add, size: 15),
-                          label: Text(e.value),
-                          onPressed: () => act(() => relation(id, e.key)),
-                        ),
-                    ],
-                  ),
-                  section(t('Rodina', 'Family')),
-                  for (final entry in relatives.entries)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: MergeSemantics(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: Text(
-                                entry.key,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              flex: 3,
-                              child: Text(
-                                entry.value.isEmpty
-                                    ? t('Neuvedeno', 'Not recorded')
-                                    : entry.value
-                                          .map((pid) => data.people[pid]!.name)
-                                          .join('\n'),
-                                style: entry.value.isEmpty
-                                    ? TextStyle(
-                                        color: Theme.of(ctx)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  if (families.isNotEmpty)
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text(
-                        t(
-                          'Podrobnosti a úpravy vazeb',
-                          'Relationship details and editing',
-                        ),
-                      ),
-                      children: [
-                        for (final f in families)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.account_tree_outlined),
-                            title: Text(
-                              f.parents.isEmpty
-                                  ? (f.siblingGroup
-                                        ? t('Sourozenci', 'Siblings')
-                                        : t(
-                                            'Neuvedení rodiče',
-                                            'Unnamed parents',
-                                          ))
-                                  : f.parents
-                                        .map((pid) => data.people[pid]!.name)
-                                        .join(' + '),
-                            ),
-                            subtitle: Text(
-                              [
-                                if (f.dateLabel.isNotEmpty) f.dateLabel,
-                                if (f.marriageAffirmed && f.dateLabel.isEmpty)
-                                  t(
-                                    'Sňatek doložen, datum neuvedeno',
-                                    'Marriage confirmed, date unknown',
-                                  ),
-                                if (f.parents.isEmpty)
-                                  f.children.keys
-                                      .where((pid) => pid != id)
-                                      .map((pid) => data.people[pid]!.name)
-                                      .join(', ')
-                                else if (f.children.isNotEmpty)
-                                  '${t("Děti", "Children")} · ${f.children.keys.map((pid) => data.people[pid]!.name).join(", ")}',
-                                if (!f.siblingGroup && f.children[id] != null)
-                                  kind(f.children[id]!),
-                              ].join('\n'),
-                            ),
-                            trailing: IconButton(
-                              tooltip: t('Upravit vazbu', 'Edit relationship'),
-                              onPressed: () =>
-                                  act(() => changeFamily(f.id, id)),
-                              icon: const Icon(Icons.tune),
-                            ),
-                          ),
-                      ],
-                    ),
-                  section(
-                    t('Životní události', 'Life events'),
-                    add: () => act(() => editEvent(id)),
-                  ),
-                  for (final e in p.events)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.timeline),
-                      title: Text(
-                        [
-                          eventLabel(e['type']),
-                          e['value'] ?? '',
-                          displayDate(e['date'], e['datePhrase']),
-                        ].where((s) => s != '').join(' · '),
-                      ),
-                      subtitle: Text(
-                        [
-                          e['place'],
-                          e['classification'] ?? '',
-                          e['detail'] ?? '',
-                          for (final c in data.citations.where(
-                            (c) => strings(e['citations']).contains(c['id']),
-                          ))
-                            citationName(c),
-                        ].where((s) => s != '').join('\n'),
-                      ),
-                      onTap: () => act(() => editEvent(id, e)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: t('Připojit citaci', 'Link citation'),
-                            icon: const Icon(Icons.bookmark_add_outlined),
-                            onPressed: () =>
-                                act(() => linkCitation(id, e['id'])),
-                          ),
-                          IconButton(
-                            tooltip: t('Odstranit událost', 'Delete event'),
-                            color: Theme.of(ctx).colorScheme.error,
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () => act(() => deleteEvent(ctx, id, e)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  section(t('Fotografie a dokumenty', 'Photos and documents')),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: () => act(() => uploadMedia(person: id)),
-                        icon: const Icon(Icons.upload_file),
-                        label: Text(t('Nahrát soubor', 'Upload file')),
-                      ),
-                      if (data.media.any((m) => !mediaIds.contains(m['id'])))
-                        OutlinedButton.icon(
-                          onPressed: () => act(
-                            () => chooseExistingMedia(mediaIds, person: id),
-                          ),
-                          icon: const Icon(Icons.folder_open_outlined),
-                          label: Text(
-                            t('Vybrat z Pramenů', 'Choose from Sources'),
-                          ),
-                        ),
-                      if (_isMobile)
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              act(() => uploadMedia(person: id, camera: true)),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: Text(t('Vyfotit', 'Take a photo')),
-                        ),
-                    ],
-                  ),
-                  for (final mid in mediaIds)
-                    mediaTile(
-                      mediaById(mid),
-                      act,
-                      open: () => openPersonMedia(id, mid),
-                      person: id,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-    Widget liveContent(BuildContext ctx) => ValueListenableBuilder<int>(
-      valueListenable: externalUpdates,
-      builder: (ctx, _, _) => content(ctx),
-    );
-    if (desktop) {
-      await showGeneralDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        barrierLabel: t('Zavřít', 'Close'),
-        pageBuilder: (ctx, _, _) => Align(
-          alignment: Alignment.centerRight,
-          child: Material(
-            color: Theme.of(ctx).colorScheme.surface,
-            child: SafeArea(
-              child: SizedBox(
-                width: (MediaQuery.sizeOf(ctx).width / 2).clamp(540.0, 640.0),
-                child: liveContent(ctx),
-              ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
-        builder: liveContent,
-      );
-    }
   }
 }

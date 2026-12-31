@@ -85,6 +85,24 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Podle příjmení'), findsOneWidget);
     expect(find.text('Hledání v seznamu osob'), findsOneWidget);
+    await t.enterText(search, 'otcovska linie');
+    await t.pumpAndSettle();
+    expect(find.text('Otcovská a mateřská linie'), findsOneWidget);
+    await t.enterText(search, 'vejir generace');
+    await t.pumpAndSettle();
+    expect(find.text('Počet generací ve vějíři'), findsOneWidget);
+    await t.enterText(search, 'pridat sourozence');
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Přidat partnera, Přidat sourozence a Přidat dítě'),
+      findsOneWidget,
+    );
+    await t.enterText(search, 'vybrat pramen nahled zmen');
+    await t.pumpAndSettle();
+    expect(find.text('Kontrola dokladu a uložení změn'), findsOneWidget);
+    await t.enterText(search, 'gedzip vyrez');
+    await t.pumpAndSettle();
+    expect(find.textContaining('1 GiB'), findsOneWidget);
     await t.enterText(search, 'xyzwqxyzwq');
     await t.pumpAndSettle();
     expect(find.textContaining('Žádné téma'), findsOneWidget);
@@ -113,6 +131,24 @@ void main() {
     await _tap(t, find.text('Family tree'));
     expect(find.text('By surname'), findsOneWidget);
     final search = find.byType(TextField);
+    await t.enterText(search, 'maternal line');
+    await t.pumpAndSettle();
+    expect(find.text('Paternal and maternal lines'), findsOneWidget);
+    await t.enterText(search, 'fan chart');
+    await t.pumpAndSettle();
+    expect(find.text('Tree and ancestor fan chart'), findsOneWidget);
+    await t.enterText(search, 'add sibling');
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Add partner, Add sibling and Add child'),
+      findsOneWidget,
+    );
+    await t.enterText(search, 'choose source preview changes');
+    await t.pumpAndSettle();
+    expect(find.text('Review document and save changes'), findsOneWidget);
+    await t.enterText(search, 'gedzip crops');
+    await t.pumpAndSettle();
+    expect(find.textContaining('1 GiB'), findsOneWidget);
     await t.enterText(search, 'GEDZIP');
     await t.pumpAndSettle();
     expect(find.text('Import GEDCOM or GEDZIP'), findsOneWidget);

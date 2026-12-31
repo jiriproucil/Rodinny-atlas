@@ -103,6 +103,7 @@ Future<Uint8List> _renderTree(_PdfInput input) async {
   return stream.output();
 }
 
+const _preferredNameSize = 15.5;
 final _spaces = RegExp(r'\s+');
 
 // PT Serif has precomposed Czech letters, but lacks some combining marks
@@ -137,8 +138,11 @@ String _printable(String source, PdfFont font, {bool initials = false}) {
 List<String> _nameLines(String name, PdfFont font, double width) {
   final words = name.trim().split(_spaces);
   final label = words.join(' ');
-  final total = font.stringMetrics(label).advanceWidth;
-  if (total * 14 <= width || words.length == 1) return [label];
+  final metrics = font.stringMetrics(label);
+  if (metrics.maxWidth * _preferredNameSize <= width || words.length == 1) {
+    return [label];
+  }
+  final total = metrics.advanceWidth;
   final space = font.glyphMetrics(32).advanceWidth;
   var split = 1, prefix = 0.0, difference = double.infinity;
   for (var i = 1; i < words.length; i++) {
@@ -167,6 +171,29 @@ void _drawCard(
       _scheme.surface,
     ).toARGB32(),
   );
+  final original = person.name.replaceAll(_spaces, ' ');
+  final dates = person.years.replaceAll(_spaces, ' ');
+  final hasYears = dates != '… – …';
+  final name = _printable(original, bold);
+  final years = _printable(dates, regular);
+  final initials = _printable(person.initials, regular, initials: true);
+  const centerX = cardWidth / 2, width = cardWidth - 20;
+  const radius = 25.0, gap = 6.0, yearGap = 3.0;
+  final lines = [
+    for (final line in _nameLines(name, bold, width))
+      (text: line, metrics: bold.stringMetrics(line)),
+  ];
+  final longest = lines.map((line) => line.metrics.maxWidth).reduce(math.max);
+  final nameSize = math.min(_preferredNameSize, width / longest);
+  final initialMetrics = regular.stringMetrics(initials);
+  final initialSize = math.min(18.0, 40 / initialMetrics.maxWidth);
+  final yearMetrics = regular.stringMetrics(years);
+  final yearSize = math.min(12.0, width / yearMetrics.maxWidth);
+  final leading = nameSize * 1.15;
+  final textHeight =
+      leading * lines.length + (hasYears ? yearGap + yearSize : 0);
+  // PDF coordinates increase upwards. Center the entire stack on the card.
+  final circleY = (cardHeight + gap + textHeight) / 2;
   canvas
     ..setFillColor(tint(.07))
     ..setStrokeColor(tint(.5))
@@ -174,14 +201,27 @@ void _drawCard(
     ..drawRRect(0, 0, cardWidth, cardHeight, 10, 10)
     ..fillAndStrokePath(close: true)
     ..setFillColor(tint(.13))
-    ..drawEllipse(25, cardHeight / 2, 16, 16)
-    ..fillPath();
-  final original = person.name.replaceAll(_spaces, ' ');
-  final dates = person.years.replaceAll(_spaces, ' ');
-  final hasYears = dates != '… – …';
-  final name = _printable(original, bold);
-  final years = _printable(dates, regular);
-  final initials = _printable(person.initials, regular, initials: true);
+    ..setStrokeColor(tint(.55))
+    ..drawEllipse(centerX, circleY, radius, radius)
+    ..fillAndStrokePath(close: true);
+
+  void centered(
+    PdfFont font,
+    String text,
+    PdfFontMetrics metrics,
+    double size,
+    double y,
+  ) {
+    // Use the glyph bounds, including accents and asymmetric side bearings.
+    canvas.drawString(
+      font,
+      size,
+      text,
+      centerX - (metrics.left + metrics.right) * size / 2,
+      y - (metrics.top + metrics.bottom) * size / 2,
+    );
+  }
+
   final substituted = name != original || years != dates;
   if (substituted) {
     final actual = [original, if (hasYears) dates].join(' ');
@@ -190,44 +230,23 @@ void _drawCard(
         .join();
     content.putString('/Span << /ActualText <FEFF$hex> >> BDC ');
   }
-  final metrics = regular.stringMetrics(initials);
-  canvas
-    ..setFillColor(PdfColor.fromInt(accent.toARGB32()))
-    ..drawString(
-      regular,
-      12,
-      initials,
-      25 - metrics.advanceWidth * 6,
-      cardHeight / 2 - (metrics.top + metrics.bottom) * 6,
-    );
-
-  const left = 48.0, width = cardWidth - left - 9;
-  final lines = _nameLines(name, bold, width);
-  final longest = lines
-      .map((s) => bold.stringMetrics(s).maxWidth)
-      .reduce(math.max);
-  final nameSize = math.min(14.0, width / longest);
-  final yearsSize = hasYears
-      ? math.min(11.0, width / regular.stringMetrics(years).maxWidth)
-      : 0.0;
-  final leading = nameSize * 1.15;
-  final textHeight = leading * lines.length + (hasYears ? 4 + yearsSize : 0);
-  var baseline = (cardHeight + textHeight) / 2 - nameSize * .87;
+  canvas.setFillColor(PdfColor.fromInt(accent.toARGB32()));
+  centered(regular, initials, initialMetrics, initialSize, circleY);
   canvas.setFillColor(const PdfColor.fromInt(0xff1a201b));
+  var top = circleY - radius - gap;
   for (final line in lines) {
-    canvas.drawString(bold, nameSize, line, left, baseline);
-    baseline -= leading;
+    centered(bold, line.text, line.metrics, nameSize, top - leading / 2);
+    top -= leading;
   }
   if (hasYears) {
-    canvas
-      ..setFillColor(PdfColor.fromInt(_scheme.onSurfaceVariant.toARGB32()))
-      ..drawString(
-        regular,
-        yearsSize,
-        years,
-        left,
-        (cardHeight - textHeight) / 2 + yearsSize * .1,
-      );
+    canvas.setFillColor(PdfColor.fromInt(_scheme.onSurfaceVariant.toARGB32()));
+    centered(
+      regular,
+      years,
+      yearMetrics,
+      yearSize,
+      top - yearGap - yearSize / 2,
+    );
   }
   if (substituted) canvas.markContentEnd();
 }

@@ -64,7 +64,7 @@ void main() {
         expect(menu.hitTestable(), findsOneWidget);
         expect(options.hitTestable(), findsOneWidget);
         expect(find.text('Prameny'), findsNothing);
-        expect(find.text('Celý rodokmen'), findsNothing);
+        expect(find.text('Celý strom'), findsNothing);
         expect(find.text('Větev osoby'), findsNothing);
         expect(find.text('Podle příjmení'), findsNothing);
         expect(tree.frame.width, width);
@@ -149,7 +149,7 @@ void main() {
       expect(find.text('Prameny'), findsNothing);
       expect(tree.focus, 'b');
       await _tap(t, options);
-      await _tap(t, find.text('Celý rodokmen'));
+      await _tap(t, find.text('Celý strom'));
       expect(tree.focus, isNull);
       expect(tree.plan.points.length, 2);
     },
@@ -187,7 +187,7 @@ void main() {
       expect(find.byTooltip('Nabídka'), findsNothing);
       expect(find.byTooltip('Možnosti rodokmenu'), findsNothing);
       expect(find.text('Osoby').hitTestable(), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Celý rodokmen'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Celý strom'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Větev osoby'), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
